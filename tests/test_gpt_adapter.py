@@ -149,3 +149,20 @@ def test_gpt_adapter_with_real_tv2_gpt_and_checkpoint(tmp_path):
     assert res.num_tokens == 199
     assert res.perplexity > 0
     assert res.train_tokens == 10 * 4 * 2 * 64
+
+    # Kiểm tra cấu trúc nested train_args["budget"] thực tế của src/train/train.py
+    ckpt_nested = tmp_path / "tv2_nested_budget.pt"
+    save_checkpoint(
+        ckpt_nested,
+        model=gpt,
+        tokenizer_meta={
+            "version": ds.version,
+            "vocab_size": ds.vocab_size,
+            "tokenizer_hash": ds.tokenizer_hash,
+        },
+        step=10,
+        val_loss=4.1,
+        train_args={"run_id": "test", "budget": {"tokens_per_step": 512, "total_tokens": 5120}},
+    )
+    adapter_nested = GPTAdapter.from_checkpoint(str(ckpt_nested), model_builder=gpt_model_builder, name="tiny_gpt", device="cpu")
+    assert adapter_nested.train_tokens == 5120

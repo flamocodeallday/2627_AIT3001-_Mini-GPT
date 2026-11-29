@@ -123,10 +123,18 @@ class GPTAdapter(BaseLanguageModel):
         train_tokens = ckpt.get("train_tokens")
         if train_tokens is None and isinstance(train_cfg, dict):
             train_tokens = train_cfg.get("tokens_seen") or train_cfg.get("train_tokens")
+            if train_tokens is None:
+                budget = train_cfg.get("budget")
+                if isinstance(budget, dict):
+                    if "step" in ckpt and budget.get("tokens_per_step"):
+                        train_tokens = int(ckpt["step"]) * int(budget["tokens_per_step"])
+                    elif budget.get("total_tokens"):
+                        train_tokens = int(budget["total_tokens"])
             if train_tokens is None and "step" in ckpt:
                 step = int(ckpt["step"])
-                bs = train_cfg.get("batch_size")
-                ga = train_cfg.get("grad_accum_steps", train_cfg.get("grad_accum", 1))
+                nested_train = (train_cfg.get("config") or {}).get("train", {}) if isinstance(train_cfg.get("config"), dict) else {}
+                bs = train_cfg.get("batch_size") or nested_train.get("batch_size")
+                ga = train_cfg.get("grad_accum_steps", train_cfg.get("grad_accum", nested_train.get("grad_accum_steps", 1)))
                 blk = (
                     train_cfg.get("block_size")
                     or train_cfg.get("ctx")
