@@ -1,0 +1,197 @@
+[
+  {
+    "arch": "gpt",
+    "name": "scale_1m",
+    "checkpoint": "/content/drive/MyDrive/MiniGPT_Data/results/checkpoints/scaling_scale_1m_v1_bpe8192/last.pt",
+    "total_params": 2999616,
+    "non_embedding_params": 1328448,
+    "tokens_seen": 26607616,
+    "tokens_per_non_emb_param": 20.03,
+    "approx_flops": 212081005559808,
+    "val_loss": 5.393128,
+    "val_ppl": 219.8902,
+    "val_bpc": 2.261757,
+    "eval_tokens": 2775100,
+    "is_full_split": true,
+    "tag": "official",
+    "train_config": {
+      "run_id": "scaling_scale_1m_v1_bpe8192",
+      "config": {
+        "model": {
+          "preset": "scale_1m",
+          "block_size": 512,
+          "dropout": 0.0
+        },
+        "data": {
+          "dir": "data/processed/v1_bpe8192"
+        },
+        "train": {
+          "batch_size": 32,
+          "grad_accum_steps": 4,
+          "tokens_per_param": 20,
+          "max_lr": 0.0006,
+          "min_lr": 6e-05,
+          "warmup_frac": 0.03,
+          "weight_decay": 0.1,
+          "betas": [
+            0.9,
+            0.95
+          ],
+          "grad_clip": 1.0,
+          "seed": 42
+        },
+        "eval": {
+          "interval": 250,
+          "iters": 40,
+          "batch_size": 32
+        },
+        "log": {
+          "interval": 20,
+          "ckpt_interval": 250,
+          "sample_prompt": "Việt Nam là"
+        }
+      },
+      "budget": {
+        "tokens_per_step": 65536,
+        "total_steps": 406,
+        "warmup_steps": 12,
+        "total_tokens": 26607616,
+        "non_embedding_params": 1328448
+      }
+    },
+    "hardware": "cuda:Tesla T4",
+    "git_commit": "982625f",
+    "git_dirty": false,
+    "train_time_sec": 0.0
+  },
+  {
+    "arch": "gpt",
+    "name": "scale_3m",
+    "checkpoint": "/content/drive/MyDrive/MiniGPT_Data/results/checkpoints/scaling_scale_3m_v1_bpe8192/last.pt",
+    "total_params": 5376256,
+    "non_embedding_params": 3148032,
+    "tokens_seen": 62980096,
+    "tokens_per_non_emb_param": 20.01,
+    "approx_flops": 1189580145426432,
+    "val_loss": 4.436086,
+    "val_ppl": 84.4438,
+    "val_bpc": 1.860395,
+    "eval_tokens": 2775100,
+    "is_full_split": true,
+    "tag": "official",
+    "train_config": {
+      "run_id": "scaling_scale_3m_v1_bpe8192",
+      "config": {
+        "model": {
+          "preset": "scale_3m",
+          "block_size": 512,
+          "dropout": 0.0
+        },
+        "data": {
+          "dir": "data/processed/v1_bpe8192"
+        },
+        "train": {
+          "batch_size": 32,
+          "grad_accum_steps": 4,
+          "tokens_per_param": 20,
+          "max_lr": 0.0006,
+          "min_lr": 6e-05,
+          "warmup_frac": 0.03,
+          "weight_decay": 0.1,
+          "betas": [
+            0.9,
+            0.95
+          ],
+          "grad_clip": 1.0,
+          "seed": 42
+        },
+        "eval": {
+          "interval": 250,
+          "iters": 40,
+          "batch_size": 32
+        },
+        "log": {
+          "interval": 20,
+          "ckpt_interval": 250,
+          "sample_prompt": "Việt Nam là"
+        }
+      },
+      "budget": {
+        "tokens_per_step": 65536,
+        "total_steps": 961,
+        "warmup_steps": 28,
+        "total_tokens": 62980096,
+        "non_embedding_params": 3148032
+      }
+    },
+    "hardware": "cuda:Tesla T4",
+    "git_commit": "982625f",
+    "git_dirty": false,
+    "train_time_sec": 0.0
+  },
+  {
+    "arch": "gpt",
+    "name": "scale_7m",
+    "checkpoint": "/content/drive/MyDrive/MiniGPT_Data/results/checkpoints/scaling_scale_7m_v1_bpe8192/last.pt",
+    "total_params": 10162240,
+    "non_embedding_params": 7376960,
+    "tokens_seen": 147587072,
+    "tokens_per_non_emb_param": 20.01,
+    "approx_flops": 6532463559966720,
+    "val_loss": 3.501993,
+    "val_ppl": 33.1815,
+    "val_bpc": 1.468657,
+    "eval_tokens": 2775100,
+    "is_full_split": true,
+    "tag": "official",
+    "train_config": {
+      "run_id": "scaling_scale_7m_v1_bpe8192",
+      "config": {
+        "model": {
+          "preset": "scale_7m",
+          "block_size": 512,
+          "dropout": 0.0
+        },
+        "data": {
+          "dir": "data/processed/v1_bpe8192"
+        },
+        "train": {
+          "batch_size": 32,
+          "grad_accum_steps": 4,
+          "tokens_per_param": 20,
+          "max_lr": 0.0006,
+          "min_lr": 6e-05,
+          "warmup_frac": 0.03,
+          "weight_decay": 0.1,
+          "betas": [
+            0.9,
+            0.95
+          ],
+          "grad_clip": 1.0,
+          "seed": 42
+        },
+        "eval": {
+          "interval": 250,
+          "iters": 40,
+          "batch_size": 32
+        },
+        "log": {
+          "interval": 20,
+          "ckpt_interval": 250,
+          "sample_prompt": "Việt Nam là"
+        }
+      },
+      "budget": {
+        "tokens_per_step": 65536,
+        "total_steps": 2252,
+        "warmup_steps": 67,
+        "total_tokens": 147587072,
+        "non_embedding_params": 7376960
+      }
+    },
+    "hardware": "cuda:Tesla T4",
+    "git_commit": "982625f",
+    "git_dirty": false,
+    "train_time_sec": 0.0
+  }
+]
