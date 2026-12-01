@@ -144,3 +144,15 @@ class MemmapTextDataset(Dataset):
     --processed-dir /content/drive/MyDrive/minigpt_data/processed/v1_bpe8192 \
     --out-json /content/drive/MyDrive/minigpt_data/processed/v1_bpe8192/quality_audit.json
   ```
+
+### Tạo các tập con Data Scaling lồng nhau (`10%`, `25%`, `50%` từ `v1_bpe8192`)
+```bash
+python -m scripts.build_scaling_subsets \
+  --config configs/data.yaml \
+  --base-dir /content/drive/MyDrive/minigpt_data/processed/v1_bpe8192 \
+  --interim-dir /content/drive/MyDrive/minigpt_data/interim/cleaned_splits \
+  --output-parent /content/drive/MyDrive/minigpt_data/processed \
+  --fractions 0.10 0.25 0.50 \
+  --seed 42
+```
+*(Tự động hoán vị cố định theo `seed`, cắt lồng nhau `10% ⊂ 25% ⊂ 50% ⊂ 100%`, dùng chung `val.bin`, `test.bin`, `tokenizer.json` của `v1_bpe8192`, và chạy verify hash/EOS. Xem thiết kế thí nghiệm chi tiết tại [docs/data_scaling_plan.md](docs/data_scaling_plan.md).)*

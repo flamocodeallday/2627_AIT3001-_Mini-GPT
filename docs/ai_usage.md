@@ -69,4 +69,14 @@
   - Tạo CLI `scripts/download_data.py` (tải folder Google Drive qua `gdown` + tự động verify hoặc `--verify-only`) và `scripts/check_quality.py`.
   - Bổ sung mục `(g)` vào `notebooks/01_corpus_tokenizer.ipynb`, cập nhật link Drive vào `configs/data.yaml` và `README.md`, viết `tests/test_quality.py`.
 - **Kiểm chứng & nắm bắt kiến thức:**
-  - Hiểu rõ cách chọn số band/row cho MinHash LSH để đảm bảo recall cao ở ngưỡng Jaccard $\ge 0.80$, cách kiểm tra exact leakage bằng hash stream và xác nhận toàn bộ test suite (`pytest -v`) pass.
+  - Hiểu rõ cách chọn số band/row cho MinHash LSH để đảm bảo recall cao ở ngưỡng Jaccard $\ge 0.80$, cách kiểm tra exact leakage bằng hash stream và xác nhận toàn bộ test suite (`pytest -v`) pass (28 passed).
+
+### Mục 3: Chuẩn bị tập con Data Scaling lồng nhau & Kế hoạch thí nghiệm (`01/12/2026`)
+- **Công cụ sử dụng:** Trợ lý AI lập trình (Antigravity).
+- **Mục đích:**
+  - Xây dựng `src/data/scaling.py` (`build_nested_scaling_subsets`, `_extract_doc_token_spans`, `_collect_doc_char_lengths`) và CLI `scripts/build_scaling_subsets.py` để cắt trực tiếp `v1_bpe8192_frac0.10`, `frac0.25`, `frac0.50` từ token ID đã đóng gói trong `v1_bpe8192/train.bin` (sao chép nguyên vẹn lát cắt byte `<u2`, giữ nguyên `val.bin`, `test.bin`, `tokenizer.json` và `tokenizer_hash`).
+  - Viết tài liệu thiết kế thí nghiệm `docs/data_scaling_plan.md` khớp Quyết định A, B, C (25/11), đặc biệt luật ngân sách $D = 20 \times N_{\text{non-emb}}$.
+  - Viết `tests/test_scaling.py` kiểm chứng tính lồng nhau chặt $10\% \subset 25\% \subset 50\% \subset 100\%$, khớp từng byte giữa nhánh có `interim_dir` và nhánh giải mã độc lập, cùng CLI.
+- **Kiểm chứng & nắm bắt kiến thức:**
+  - Hiểu rõ lý do phải hoán vị chỉ số tài liệu cố định theo `seed` trước khi cắt tiền tố lồng nhau và lý do chọn cấu hình GPT tầm trung ($N_{\text{non-emb}} \approx 10.6\text{M}–12.6\text{M}$) để $D_{\text{budget}}$ phân biệt được mốc `50%` và `100%` dưới luật $D = 20 \times N_{\text{non-emb}}$.
+  - Chạy `pytest -v` toàn bộ repo (30 passed).
