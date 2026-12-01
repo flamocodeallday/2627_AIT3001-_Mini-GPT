@@ -119,5 +119,28 @@ class MemmapTextDataset(Dataset):
 
 | Phiên bản | Tokenizer | `vocab_size` | `eos_id` | Số token (`train` / `val` / `test`) | `tokenizer_hash` (SHA-256) | Link tải |
 |---|---|---:|---:|---|---|---|
-| `v0_byte` | `byte_level` | 257 | 256 | Lát cắt ~10 / 1 / 1 MiB | *(cập nhật từ `meta.json`)* | `[Điền link Google Drive v0_byte tại đây]` |
-| `v1_bpe8192` | `custom_regex_bpe` | 8192 | 256 | `263,990,187` / `2,775,101` / `2,777,879` | `951cb42b935d6a837c568a57610749a6ce1be4ce6c0d323c77ee697ae4957f68` | `[Điền link Google Drive v1_bpe8192 tại đây]` |
+| `v0_byte` | `byte_level` | 257 | 256 | Lát cắt ~10 / 1 / 1 MiB | *(khớp `meta.json` khi tải)* | [Google Drive `v0_byte`](https://drive.google.com/drive/folders/1rGPjZXgi_NKcFNYaWkh2PLC1CqsP7Phn?hl=vi) |
+| `v1_bpe8192` | `custom_regex_bpe` | 8192 | 256 | `263,990,187` / `2,775,101` / `2,777,879` | `951cb42b935d6a837c568a57610749a6ce1be4ce6c0d323c77ee697ae4957f68` | [Google Drive `v1_bpe8192`](https://drive.google.com/drive/folders/1uR8okWCh4y1EnIcqfWxdLkEtsV6sTXgm?hl=vi) |
+
+### Tải dữ liệu & Kiểm tra hash (Thành viên 2 & 3)
+
+- **Tải `v1_bpe8192` từ Google Drive và tự động kiểm tra SHA-256 + hợp đồng `.bin` / `meta.json`:**
+  ```bash
+  python -m scripts.download_data --version v1_bpe8192 --output-dir data/processed/v1_bpe8192
+  ```
+- **Tải `v0_byte` (bản debug):**
+  ```bash
+  python -m scripts.download_data --version v0_byte --output-dir data/processed/v0_byte
+  ```
+- **Chỉ kiểm tra tính toàn vẹn nếu đã copy/tải sẵn thư mục về máy (hoặc mount Google Drive trên Colab):**
+  ```bash
+  python -m scripts.download_data --version v1_bpe8192 --output-dir data/processed/v1_bpe8192 --verify-only
+  ```
+- **Kiểm tra leakage (exact + near-duplicate mẫu), dead token và `chars/token` từng split (`v1_bpe8192`):**
+  ```bash
+  python -m scripts.check_quality \
+    --config configs/data.yaml \
+    --interim-dir /content/drive/MyDrive/minigpt_data/interim/cleaned_splits \
+    --processed-dir /content/drive/MyDrive/minigpt_data/processed/v1_bpe8192 \
+    --out-json /content/drive/MyDrive/minigpt_data/processed/v1_bpe8192/quality_audit.json
+  ```

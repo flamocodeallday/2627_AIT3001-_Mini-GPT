@@ -59,3 +59,14 @@
 - **Kiểm chứng & nắm bắt kiến thức:**
   - Chạy thực thi toàn bộ code cell của `notebooks/01_corpus_tokenizer.ipynb` ở chế độ `"fixtures"` không lỗi.
   - Chạy `pytest -v` toàn bộ repo (24 passed).
+
+## Tuần 3 — Thành viên 1 (Phát hành dữ liệu & Kiểm định chất lượng `v1_bpe8192`)
+
+### Mục 1 & 2: Script tải + verify hash, kiểm tra leakage (exact + near-dup) và tổng hợp bảng chất lượng (`30/11/2026`)
+- **Công cụ sử dụng:** Trợ lý AI lập trình (Antigravity).
+- **Mục đích:**
+  - Thiết kế `src/data/quality.py`: `verify_processed_dataset` (kiểm tra đủ file, khớp SHA-256 `tokenizer.json` với `meta.json` và hash phát hành, giới hạn ID `< vocab_size`, `eos_count == max(0, n_docs - 1)`), `check_exact_leakage` (SHA-256 streaming $O(1)$ trên `train`), `check_near_duplicate_sample` (MinHash LSH 64 hoán vị / 16 band + kiểm chứng Jaccard chính xác trên word 5-shingle từ mẫu reservoir), và `compute_split_quality_table`.
+  - Tạo CLI `scripts/download_data.py` (tải folder Google Drive qua `gdown` + tự động verify hoặc `--verify-only`) và `scripts/check_quality.py`.
+  - Bổ sung mục `(g)` vào `notebooks/01_corpus_tokenizer.ipynb`, cập nhật link Drive vào `configs/data.yaml` và `README.md`, viết `tests/test_quality.py`.
+- **Kiểm chứng & nắm bắt kiến thức:**
+  - Hiểu rõ cách chọn số band/row cho MinHash LSH để đảm bảo recall cao ở ngưỡng Jaccard $\ge 0.80$, cách kiểm tra exact leakage bằng hash stream và xác nhận toàn bộ test suite (`pytest -v`) pass.
