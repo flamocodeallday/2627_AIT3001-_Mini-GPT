@@ -2,7 +2,7 @@ import os
 import csv
 import argparse
 from typing import List
-from src.eval.base import DatasetBundle, EvalMetrics, evaluate_model
+from src.eval.base import DatasetBundle, EvalMetrics, UniformLM, evaluate_model
 from src.eval.ngram import NGramLM
 from src.eval.lstm import LSTMLM
 from src.eval.gpt_adapter import GPTAdapter
@@ -102,6 +102,7 @@ def main():
     parser.add_argument("--split", type=str, default="val")
     parser.add_argument("--ctx", type=int, default=512)
     parser.add_argument("--ngram_train_tokens", type=int, default=10_000_000)
+    parser.add_argument("--skip_uniform", action="store_true")
     parser.add_argument("--skip_ngram", action="store_true")
     parser.add_argument(
         "--eval_max_tokens",
@@ -118,6 +119,20 @@ def main():
 
     ds = DatasetBundle(args.data_dir)
     all_results: List[EvalMetrics] = []
+
+    # 0. Kiểm thử an toàn Uniform Baseline (PPL = vocab_size)
+    if not args.skip_uniform:
+        print(f"Đang đánh giá Uniform Baseline (PPL kỳ vọng = {ds.vocab_size})...")
+        uniform = UniformLM(vocab_size=ds.vocab_size, tokenizer_hash=ds.tokenizer_hash)
+        res_uni = evaluate_model(
+            uniform,
+            ds,
+            split=args.split,
+            ctx=args.ctx,
+            max_tokens=args.eval_max_tokens,
+            save_dir=args.save_dir,
+        )
+        all_results.append(res_uni)
 
     # 1. Baseline N-gram (n=3 và n=4 với Interpolated Kneser-Ney smoothing)
     if not args.skip_ngram:
