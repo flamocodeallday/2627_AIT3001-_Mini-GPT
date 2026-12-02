@@ -40,7 +40,7 @@ def test_scaffold_config_roundtrip_and_validation() -> None:
     with pytest.raises(ValueError):
         GPTConfig(vocab_size=10, n_embd=30, n_head=4)
     with pytest.raises(NotImplementedError):
-        GPTConfig(vocab_size=10, pos_type="rope")
+        GPTConfig(vocab_size=10, pos_type="alibi")
 
 
 def test_scaffold_presets_have_head_dim_64_and_expected_main_size() -> None:

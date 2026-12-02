@@ -147,6 +147,23 @@ python -m src.train.train --config configs/gpt/main_30m.yaml --device cuda --res
 - Checkpoint: `checkpoints/<run_id>/{best,last}.pt` (bị gitignore), theo hợp đồng `{state_dict, config, tokenizer_meta, step, val_loss}`. TV3 load bằng `GPTAdapter.from_checkpoint(path, model_builder=src.train.checkpoint.gpt_model_builder)`.
 - Log TensorBoard: `logs/tb/<run_id>`. Tóm tắt mỗi run (config, số tham số, số token, token/tham số, commit, phần cứng): `results/train_<run_id>.json`.
 
+**Sinh văn bản** (`scripts/generate.py`, kiểm tra hash tokenizer khớp checkpoint; mặc định thêm `<|endoftext|>` trước prompt và dừng ở `<|endoftext|>` đầu tiên):
+
+```bash
+python -m scripts.generate --ckpt checkpoints/<run_id>/last.pt --prompt "Việt Nam là"
+python -m scripts.generate --ckpt checkpoints/<run_id>/last.pt --prompts_file configs/prompts.txt --greedy --out results/samples/greedy.jsonl
+python -m scripts.generate --ckpt checkpoints/<run_id>/last.pt --prompt "Nguyễn Du" --top_k 0 --top_p 0.9 --num_samples 3 --seed 1
+```
+
+**Ablation kiến trúc** (kế hoạch mục 7, cỡ `scale_7m`, cùng D = 147.587.072 token): baseline là điểm scaling 7M, hai biến thể bật cờ trong `GPTConfig` (`pos_type`, `norm_type`, `mlp_type`; mặc định giữ nguyên model cũ):
+
+```bash
+python -m src.train.train --config configs/gpt/scaling.yaml --preset scale_7m --device cuda   # baseline (TV3 chạy trong thang scaling)
+python -m src.train.train --config configs/gpt/ablation_rope.yaml --device cuda                # RoPE
+python -m src.train.train --config configs/gpt/ablation_llama.yaml --device cuda               # RoPE + RMSNorm + SwiGLU
+pytest -q tests/test_llama_ablation.py tests/test_generate_script.py
+```
+
 ---
 
 ## Phần Thành viên 3 (Quang): Baseline, Đánh giá & Scaling (`src/eval/`, `scripts/`)
