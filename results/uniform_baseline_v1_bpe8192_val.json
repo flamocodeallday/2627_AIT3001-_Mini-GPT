@@ -22,7 +22,7 @@
   },
   "hardware": "cuda:NVIDIA GeForce RTX 3050 Laptop GPU",
   "eval_time_sec": 0.0,
-  "timestamp": "2026-12-02T10:31:02",
-  "git_commit": "f498158",
-  "git_dirty": true
+  "timestamp": "2026-12-02T10:32:35",
+  "git_commit": "5def88f",
+  "git_dirty": false
 }
