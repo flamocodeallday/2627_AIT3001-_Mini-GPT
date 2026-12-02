@@ -59,8 +59,8 @@
         "non_embedding_params": 1328448
       }
     },
-    "hardware": "cuda:Tesla T4",
-    "git_commit": "982625f",
+    "hardware": "cuda:NVIDIA L4",
+    "git_commit": "43d5f1a",
     "git_dirty": false,
     "train_time_sec": 0.0
   },
@@ -124,8 +124,8 @@
         "non_embedding_params": 3148032
       }
     },
-    "hardware": "cuda:Tesla T4",
-    "git_commit": "982625f",
+    "hardware": "cuda:NVIDIA L4",
+    "git_commit": "43d5f1a",
     "git_dirty": false,
     "train_time_sec": 0.0
   },
@@ -189,8 +189,142 @@
         "non_embedding_params": 7376960
       }
     },
-    "hardware": "cuda:Tesla T4",
-    "git_commit": "982625f",
+    "hardware": "cuda:NVIDIA L4",
+    "git_commit": "43d5f1a",
+    "git_dirty": false,
+    "train_time_sec": 0.0
+  },
+  {
+    "arch": "gpt",
+    "name": "scale_15m",
+    "checkpoint": "/content/drive/MyDrive/MiniGPT_Data/results/checkpoints/scaling_scale_15m_v1_bpe8192/last.pt",
+    "total_params": 17504640,
+    "non_embedding_params": 14162304,
+    "tokens_seen": 283246592,
+    "tokens_per_non_emb_param": 20.0,
+    "approx_flops": 24068546057207808,
+    "val_loss": 3.084119,
+    "val_ppl": 21.8482,
+    "val_bpc": 1.29341,
+    "eval_tokens": 2775100,
+    "is_full_split": true,
+    "tag": "official",
+    "train_config": {
+      "run_id": "scaling_scale_15m_v1_bpe8192",
+      "config": {
+        "model": {
+          "preset": "scale_15m",
+          "block_size": 512,
+          "dropout": 0.0
+        },
+        "data": {
+          "dir": "data/processed/v1_bpe8192"
+        },
+        "train": {
+          "batch_size": 32,
+          "grad_accum_steps": 4,
+          "tokens_per_param": 20,
+          "max_lr": 0.0006,
+          "min_lr": 6e-05,
+          "warmup_frac": 0.03,
+          "weight_decay": 0.1,
+          "betas": [
+            0.9,
+            0.95
+          ],
+          "grad_clip": 1.0,
+          "seed": 42
+        },
+        "eval": {
+          "interval": 250,
+          "iters": 40,
+          "batch_size": 32
+        },
+        "log": {
+          "interval": 20,
+          "ckpt_interval": 250,
+          "sample_prompt": "Việt Nam là"
+        }
+      },
+      "budget": {
+        "tokens_per_step": 65536,
+        "total_steps": 4322,
+        "warmup_steps": 129,
+        "total_tokens": 283246592,
+        "non_embedding_params": 14162304
+      }
+    },
+    "hardware": "cuda:NVIDIA L4",
+    "git_commit": "43d5f1a",
+    "git_dirty": false,
+    "train_time_sec": 0.0
+  },
+  {
+    "arch": "gpt",
+    "name": "main_30m",
+    "checkpoint": "/content/drive/MyDrive/MiniGPT_Data/results/checkpoints/gpt_main_30m_v1/last.pt",
+    "total_params": 29630976,
+    "non_embedding_params": 25174528,
+    "tokens_seen": 503513088,
+    "tokens_per_non_emb_param": 20.0,
+    "approx_flops": 76054225993334784,
+    "val_loss": 2.830199,
+    "val_ppl": 16.9488,
+    "val_bpc": 1.186922,
+    "eval_tokens": 2775100,
+    "is_full_split": true,
+    "tag": "official",
+    "train_config": {
+      "run_id": "gpt_main_30m_v1",
+      "config": {
+        "model": {
+          "preset": "main_30m",
+          "block_size": 512,
+          "dropout": 0.0
+        },
+        "data": {
+          "dir": "/content/data/v1_bpe8192"
+        },
+        "train": {
+          "batch_size": 32,
+          "grad_accum_steps": 4,
+          "tokens_per_param": 20,
+          "max_lr": 0.0006,
+          "min_lr": 6e-05,
+          "warmup_frac": 0.03,
+          "weight_decay": 0.1,
+          "betas": [
+            0.9,
+            0.95
+          ],
+          "grad_clip": 1.0,
+          "seed": 42
+        },
+        "eval": {
+          "interval": 250,
+          "iters": 40,
+          "batch_size": 32
+        },
+        "log": {
+          "interval": 20,
+          "ckpt_interval": 250,
+          "milestone_tokens": [
+            49152000
+          ],
+          "sample_prompt": "Việt Nam là"
+        }
+      },
+      "budget": {
+        "tokens_per_step": 65536,
+        "total_steps": 7683,
+        "warmup_steps": 230,
+        "total_tokens": 503513088,
+        "non_embedding_params": 25174528
+      },
+      "tokens_seen": 503513088
+    },
+    "hardware": "cuda:NVIDIA L4",
+    "git_commit": "43d5f1a",
     "git_dirty": false,
     "train_time_sec": 0.0
   }
