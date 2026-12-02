@@ -80,3 +80,26 @@
 - **Kiểm chứng & nắm bắt kiến thức:**
   - Hiểu rõ lý do phải hoán vị chỉ số tài liệu cố định theo `seed` trước khi cắt tiền tố lồng nhau và lý do chọn cấu hình GPT tầm trung ($N_{\text{non-emb}} \approx 10.6\text{M}–12.6\text{M}$) để $D_{\text{budget}}$ phân biệt được mốc `50%` và `100%` dưới luật $D = 20 \times N_{\text{non-emb}}$.
   - Chạy `pytest -v` toàn bộ repo (30 passed).
+
+### Mục 5: Khung báo cáo Milestone LaTeX (ACL) & Mục Data (`01/12/2026`)
+- **Công cụ sử dụng:** Trợ lý AI lập trình (Antigravity).
+- **Mục đích:**
+  - Tải nguyên bản template ACL chính thức (`acl.sty`, `acl_natbib.bst` từ `acl-org/acl-style-files`) vào `report/milestone/`.
+  - Thiết lập `report/milestone/main.tex` (chế độ `\usepackage[final]{acl}`, XeLaTeX + `fontspec` + `polyglossia` tiếng Việt), `references.bib`, `README.md` và tách 4 mục độc lập (`sections/01_intro_progress.tex`, `02_data.tex`, `03_baselines_gpt.tex`, `04_challenges_plan.tex`).
+  - Hoàn thiện mục Data (`02_data.tex`) với toàn bộ số liệu kiểm định thực tế của `v1_bpe8192` (`308,956` bài sạch, bảng phân bổ 3 split, kiểm định exact/near-duplicate leakage, dead tokens, bảng benchmark `4096/8192/16384` vs HuggingFace `tokenizers` và lý do chọn `8192`).
+- **Kiểm chứng & nắm bắt kiến thức:**
+  - Biên dịch thành công bằng `xelatex` + `bibtex` ra `main.pdf` (4 trang, 0 `Overfull`, 0 cảnh báo thiếu ký tự tiếng Việt hay thiếu trích dẫn).
+
+## Tuần 4 — Thành viên 1 (Chuẩn bị Đánh giá Sampling & Báo cáo Cuối kỳ ACL)
+
+### Nhiệm vụ N1–N2: `configs/prompts.txt`, Module `sampling_metrics` & Khung báo cáo 8 trang (`02/12/2026`)
+- **Công cụ sử dụng:** Trợ lý AI lập trình (Antigravity).
+- **Mục đích:**
+  - Tạo bộ 20 prompt chuẩn tiếng Việt đa lĩnh vực (`configs/prompts.txt`, 1 prompt/dòng, UTF-8 NFC) phục vụ `scripts/generate.py` và đánh giá chiến lược giải mã.
+  - Tự cài đặt bằng Python thuần module `src/eval/sampling_metrics.py`, CLI `scripts/eval_sampling.py` và `tests/test_sampling_metrics.py` tính `distinct-1/2/3` (cả macro theo mẫu lẫn gộp theo chiến lược không tràn ranh giới mẫu), tỷ lệ lặp `rep-2/3/4`, độ dài trung bình; hỗ trợ `.jsonl`/`.json`, tách tiền tố `prompt` khỏi `full_text` và hỗ trợ đơn vị `word`, `whitespace`, `token`.
+  - Dựng khung báo cáo cuối kỳ 8 trang chuẩn ACL (`report/final/`), viết hoàn chỉnh `01_introduction.tex`, `02_related_work.tex` (chỉ trích dẫn đúng 11 tài liệu trong danh mục nhóm đọc, bổ sung `jurafsky-martin-2024-slp3`), phần Data/CustomBPE/`tab:self-vs-lib` (`03_method.tex`), phần Dataset/Audit/Data Scaling (`04_experiments.tex`), bảng khung Sampling (`05_analysis.tex`) và `Limitations`/bảng đóng góp (`06_conclusion_limitations.tex`).
+- **Tóm tắt I/O & Độ phức tạp (`src/eval/sampling_metrics.py`):**
+  - `tokenize_units`, `extract_ngrams`, `distinct_n`, `repetition_rate_n`, `evaluate_sampling_records`: đầu vào `Sequence[Mapping]` $\to$ `dict` tổng hợp theo chiến lược + tùy chọn Markdown/CSV/JSON. Độ phức tạp thời gian $O(\sum_{i} L_i \cdot |N|)$ tuyến tính theo tổng số đơn vị sinh và số bậc $n$-gram; bộ nhớ $O(\text{tổng số } n\text{-gram duy nhất mỗi chiến lược})$.
+- **Kiểm chứng & nắm bắt kiến thức:**
+  - Chạy `pytest -v` toàn bộ repo: **38 passed in 9.24s** (30 test dữ liệu cũ + 8 test mới trong `tests/test_sampling_metrics.py`).
+  - Biên dịch `report/final/main.tex` bằng `xelatex` + `bibtex` ra `main.pdf` (7 trang, 0 lỗi, 0 `Overfull \hbox`, 0 `Missing character`, `warning$ -- 0` ở BibTeX).

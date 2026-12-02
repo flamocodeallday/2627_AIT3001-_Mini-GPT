@@ -24,14 +24,14 @@ Từ bản gốc đóng băng `v1_bpe8192` (`302,801` bài, `263,990,187` tokens
 
 $$S_{10\%} \subset S_{25\%} \subset S_{50\%} \subset S_{100\%}$$
 
-| Phiên bản | Tỷ lệ bài `train` | Số bài `train` (ước tính) | Số token `train` (ước tính) |
-|---|---:|---:|---:|
-| `v1_bpe8192_frac0.10` | `10%` | `30,280` | `~26.4M` |
-| `v1_bpe8192_frac0.25` | `25%` | `75,700` | `~66.0M` |
-| `v1_bpe8192_frac0.50` | `50%` | `151,401` | `~132.0M` |
-| `v1_bpe8192` *(bản gốc)* | `100%` | `302,801` | `263,990,187` |
+| Phiên bản | Tỷ lệ bài `train` | Số bài `train` | Số token `train` | Số ký tự `train` (`n_chars`) | `chars / token` |
+|---|---:|---:|---:|---:|---:|
+| `v1_bpe8192_frac0.10` | `10%` | `30,280` | `26,429,097` | `90,694,884` | `3.4316` |
+| `v1_bpe8192_frac0.25` | `25%` | `75,700` | `65,751,419` | `225,928,735` | `3.4361` |
+| `v1_bpe8192_frac0.50` | `50%` | `151,400` | `131,971,948` | `453,465,149` | `3.4361` |
+| `v1_bpe8192` *(bản gốc)* | `100%` | `302,801` | `263,990,187` | `907,409,597` | `3.4373` |
 
-*(Cài đặt thực thi qua `src/data/scaling.py` và `scripts/build_scaling_subsets.py`; giữ nguyên tuyệt đối `val.bin`, `test.bin`, `tokenizer.json` và `tokenizer_hash` của `v1_bpe8192`.)*
+*(Số liệu thực tế đã đóng gói & verify SHA-256 `951cb42b935d6a837c568a57610749a6ce1be4ce6c0d323c77ee697ae4957f68` trên Colab Pro qua `src/data/scaling.py` và `scripts/build_scaling_subsets.py`; giữ nguyên tuyệt đối `val.bin`, `test.bin` và `tokenizer.json` của `v1_bpe8192`.)*
 
 ### 3.2. Biến cố định (Controlled Variables) & Luật ngân sách (Quyết định C)
 - **Dữ liệu đánh giá & Tokenizer:** Đóng băng `tokenizer.json` (`vocab_size = 8192`, `eos_id = 256`, hash `951cb42b935d6a837c568a57610749a6ce1be4ce6c0d323c77ee697ae4957f68`), `val.bin` (`2,775,101` tokens) và `test.bin` (`2,777,879` tokens).
@@ -50,10 +50,10 @@ $$S_{10\%} \subset S_{25\%} \subset S_{50\%} \subset S_{100\%}$$
 
 | Run ID dự kiến | Tập train | Token duy nhất | Số epoch duyệt qua ở $D_{\text{budget}}=212\text{M}$ | Số epoch duyệt qua ở $D_{\text{budget}}=252\text{M}$ | Ghi chú |
 |---|---|---:|---:|---:|---|
-| `ds_frac0.10` | `v1_bpe8192_frac0.10` | `~26.4M` | `~8.0` epoch | `~9.5` epoch | Kiểm tra ngưỡng quá khớp do lặp |
-| `ds_frac0.25` | `v1_bpe8192_frac0.25` | `~66.0M` | `~3.2` epoch | `~3.8` epoch | Bắt đầu bão hòa lặp |
-| `ds_frac0.50` | `v1_bpe8192_frac0.50` | `~132.0M` | `~1.6` epoch | `~1.9` epoch | Tương đương tỷ lệ lặp của GPT chính (1,9 epoch) |
-| `ds_frac1.00` | `v1_bpe8192` | `263.99M` | `~0.8` epoch | `~0.95` epoch | Tái sử dụng từ run Model Scaling tương ứng |
+| `ds_frac0.10` | `v1_bpe8192_frac0.10` | `26,429,097` | `8.02` epoch | `9.54` epoch | Kiểm tra ngưỡng quá khớp do lặp |
+| `ds_frac0.25` | `v1_bpe8192_frac0.25` | `65,751,419` | `3.22` epoch | `3.83` epoch | Bắt đầu bão hòa lặp |
+| `ds_frac0.50` | `v1_bpe8192_frac0.50` | `131,971,948` | `1.61` epoch | `1.91` epoch | Tương đương tỷ lệ lặp của GPT chính (1,9 epoch) |
+| `ds_frac1.00` | `v1_bpe8192` | `263,990,187` | `0.80` epoch | `0.95` epoch | Tái sử dụng từ run Model Scaling tương ứng |
 
 *(Nếu ngân sách GPU ở Tuần 4 cho phép, có thể mở rộng thêm điểm tham chiếu trên GPT chính $N_{\text{non-emb}} \approx 25.2\text{M}$, $D_{\text{budget}} \approx 504\text{M}$ token để đối chiếu trực tiếp với hành vi lặp 1,9 epoch của mô hình chính.)*
 

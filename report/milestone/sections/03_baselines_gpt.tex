@@ -1,0 +1,28 @@
+\section{Mô hình cơ sở và Mini-GPT}
+\label{sec:baselines-gpt}
+
+\subsection{Các mô hình cơ sở (Baselines)}
+\textit{[Thành viên 3 điền mô tả cài đặt mô hình $n$-gram tự viết (làm mịn Kneser-Ney / Laplace) và LSTM tự cài đặt cell trên cùng bộ dữ liệu \texttt{v1\_bpe8192} với ngữ cảnh \texttt{ctx = 512}, đối chiếu kiểm chứng với \texttt{nn.LSTM}.]}
+
+\subsection{Kiến trúc Mini-GPT tự cài đặt}
+\textit{[Thành viên 2 điền mô tả kiến trúc Transformer decoder tự cài đặt \citep{vaswani-etal-2017-attention,radford-etal-2019-language}: \texttt{CausalSelfAttention}, \texttt{MLP}, \texttt{Block}, cấu hình chính $8\text{ layer} \times 512$, 8 head, weight tying ($\approx 25{,}2\text{M}$ tham số phi-embedding), quá trình huấn luyện AdamW, warmup + cosine decay và log hội tụ.]}
+
+\subsection{Kết quả so sánh ban đầu}
+Bảng~\ref{tab:milestone-results} tổng hợp kết quả đánh giá sơ bộ của các mô hình trên tập kiểm thử đóng băng \texttt{v1\_bpe8192/test.bin} ($2{,}777{,}879$ token, $9{,}599{,}416$ ký tự) với cùng độ dài ngữ cảnh \texttt{ctx = 512}.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Mô hình} & \textbf{Params} & \textbf{Val PPL} & \textbf{Test PPL} & \textbf{BPC} \\
+\midrule
+$n$-gram ($n=3/5$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+LSTM (tự cài) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+Mini-GPT ($8\text{L} \times 512$) & 29{,}6M & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+\bottomrule
+\end{tabular}
+\caption{Kết quả so sánh các mô hình trên bộ dữ liệu \texttt{v1\_bpe8192} ở mốc Tuần 3 (\textit{TV2 và TV3 điền số liệu thật trước khi nộp}).}
+\label{tab:milestone-results}
+\end{table}

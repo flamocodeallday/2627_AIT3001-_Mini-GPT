@@ -156,3 +156,22 @@ python -m scripts.build_scaling_subsets \
   --seed 42
 ```
 *(Tự động hoán vị cố định theo `seed`, cắt lồng nhau `10% ⊂ 25% ⊂ 50% ⊂ 100%`, dùng chung `val.bin`, `test.bin`, `tokenizer.json` của `v1_bpe8192`, và chạy verify hash/EOS. Xem thiết kế thí nghiệm chi tiết tại [docs/data_scaling_plan.md](docs/data_scaling_plan.md).)*
+
+---
+
+## Đánh giá sinh văn bản & Báo cáo LaTeX (ACL)
+
+- **Bộ prompt chuẩn (`configs/prompts.txt`):** Gồm 20 đoạn mở đầu tiếng Việt đa lĩnh vực (1 prompt/dòng, UTF-8 NFC) dùng cho `scripts/generate.py` và đánh giá định tính/định lượng chiến lược giải mã.
+- **Đo độ đa dạng (`distinct-n`) và tỷ lệ lặp $n$-gram (`scripts/eval_sampling.py`):**
+  ```bash
+  python -m scripts.eval_sampling \
+    --input results/sampling_outputs.jsonl \
+    --unit word \
+    --out-json results/sampling_metrics.json \
+    --out-csv results/sampling_metrics.csv \
+    --out-md results/sampling_metrics.md
+  ```
+  *(Hỗ trợ cả `.jsonl` lẫn `.json`, nhiều file đầu vào cùng lúc, tự tách tiền tố `prompt` nếu record chỉ có `full_text`, và tùy chọn `--unit token --tokenizer-path .../tokenizer.json`.)*
+- **Báo cáo ACL (XeLaTeX + BibTeX):**
+  - Báo cáo Milestone 4 trang: [report/milestone/](report/milestone/README.md)
+  - Báo cáo Cuối kỳ 8 trang: [report/final/](report/final/README.md) (đã viết hoàn chỉnh `Introduction`, `Related Work`, phần `Data`/`CustomBPE`/`Data Scaling` và `Limitations` dữ liệu)
