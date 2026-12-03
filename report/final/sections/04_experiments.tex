@@ -1,0 +1,103 @@
+\section{Thiết lập thực nghiệm và Kết quả chính}
+\label{sec:experiments}
+
+\subsection{Bộ dữ liệu, Kiểm định và Tập con Data Scaling}
+\label{sec:exp-data}
+Sau bước chuẩn hóa, lọc và khử trùng lặp chính xác bằng SHA-256 trên toàn bộ dump Wikipedia tiếng Việt \texttt{20231101.vi} ($\approx 1{,}6\text{ GB}$ văn bản thô, $\approx 1{,}29\text{ triệu}$ bản ghi), tập dữ liệu sạch chính thức \texttt{v1\_bpe8192} thu được $308{,}956$ bài viết ($926{,}555{,}598$ ký tự; phân vị độ dài: $\min = 250$, trung vị $1{,}204$, $p_{95} = 11{,}185$, $\max = 509{,}325$ ký tự) và được chia theo tài liệu với \texttt{seed = 42} theo tỷ lệ $98\% / 1\% / 1\%$ (Bảng~\ref{tab:corpus-stats}).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Split} & \textbf{Số bài} & \textbf{Ký tự (M)} & \textbf{Token (M)} & \textbf{C/Tok} & \textbf{Dead (\%)} \\
+\midrule
+\texttt{train} & 302{,}801 & 907{,}41 & 263{,}99 & 3{,}437 & 48 (0{,}59\%) \\
+\texttt{val}   & 3{,}011   & 9{,}55   & 2{,}78   & 3{,}440 & 188 (2{,}29\%) \\
+\texttt{test}  & 3{,}144   & 9{,}60   & 2{,}78   & 3{,}456 & 169 (2{,}06\%) \\
+\midrule
+\textbf{Tổng}  & 308{,}956 & 926{,}56 & 269{,}54 & 3{,}438 & --- \\
+\bottomrule
+\end{tabular}
+\caption{Thống kê bộ dữ liệu chính thức \texttt{v1\_bpe8192} (C/Tok: ký tự sạch trên mỗi token; Dead: số token có tần suất $= 0$ trong tổng $V = 8{,}192$).}
+\label{tab:corpus-stats}
+\end{table}
+
+\paragraph{Kiểm định rò rỉ dữ liệu và chất lượng từ vựng.}
+Kiểm tra mã băm SHA-256 trên toàn bộ $308{,}956$ bài sạch ghi nhận \textbf{0} bài trùng lặp chính xác giữa \texttt{train--val}, \texttt{train--test} và \texttt{val--test}. Với kiểm định gần trùng (\textit{near-duplicate}) trên mẫu ngẫu nhiên ($20{,}000$ bài \texttt{train} $\times$ $500$ bài mỗi tập đánh giá, dùng word 5-shingle, MinHash LSH và kiểm chứng Jaccard chính xác $\ge 0{,}80$), chỉ có $2/500$ bài ($0{,}4\%$) ở \texttt{val} ($\text{Jaccard}_{\max} = 0{,}944$) và $2/500$ bài ($0{,}4\%$) ở \texttt{test} ($\text{Jaccard}_{\max} = 0{,}939$). Đối chiếu thủ công cho thấy đây đều là các bài Wikipedia sinh tự động theo khung cố định (\textit{bot boilerplate} về quận Hoa Kỳ, đô thị Tây Ban Nha hoặc loài thực vật), không phải lỗi rò rỉ chia tập.
+
+Trên \texttt{train.bin} ($503{,}52\text{ MiB}$), chỉ có $48/8{,}192$ ($0{,}59\%$) token không xuất hiện (chủ yếu là byte đơn ít gặp trong dải $0..255$) và duy nhất \textbf{1} token ghép trong dải $257..8191$ có tần suất $0$ (tiền tố byte trung gian đã được gộp tiếp thành âm tiết hoàn chỉnh). Kiểm định nội bộ $7{,}935$ token ghép cho thấy $97{,}81\%$ giải mã UTF-8 hợp lệ, $91{,}12\%$ là token chữ cái Latinh/tiếng Việt với độ dài trung bình $4{,}82$ byte.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Bộ} & \textbf{Vocab} & \textbf{Train(s)} & \textbf{B/Tok} & \textbf{C/Tok} & \textbf{Fert.} & \textbf{Emb(512)} \\
+\midrule
+Custom & 4{,}096  & 23{,}26 & 4{,}119 & 3{,}218 & 1{,}470 & 2{,}10M \\
+HF     & 4{,}096  & 4{,}93  & 4{,}097 & 3{,}201 & 1{,}478 & ---     \\
+Custom & \textbf{8{,}192}  & 26{,}96 & 4{,}408 & 3{,}444 & 1{,}374 & 4{,}19M \\
+HF     & 8{,}192  & 5{,}90  & 4{,}396 & 3{,}435 & 1{,}377 & ---     \\
+Custom & 16{,}384 & 28{,}52 & 4{,}604 & 3{,}597 & 1{,}315 & 8{,}39M \\
+HF     & 16{,}384 & 6{,}61  & 4{,}597 & 3{,}592 & 1{,}317 & ---     \\
+\bottomrule
+\end{tabular}
+\caption{Khảo sát cỡ từ vựng trên mẫu $40\text{ MiB}$ \texttt{train} (đánh giá trên toàn bộ $3{,}011$ bài \texttt{val}), đối chiếu với HuggingFace \texttt{tokenizers}. B/Tok: byte/token; Fert.: token/từ; Emb(512): tham số embedding weight tying ở $d_{\text{model}} = 512$.}
+\label{tab:vocab-benchmark}
+\end{table}
+
+\paragraph{Lý do chốt \texorpdfstring{$V = 8{,}192$}{V = 8192} và Tập con Data Scaling.}
+Bảng~\ref{tab:vocab-benchmark} cho thấy \texttt{CustomBPE} đạt độ nén và \textit{fertility} tương đương (nhỉnh hơn nhẹ nhờ regex giữ liền dấu tiếng Việt) so với thư viện tham chiếu HuggingFace \texttt{tokenizers}. Chọn $V = 8{,}192$ giúp nén tốt hơn $4{,}096$ ($\approx 7\%$ thông tin nhiều hơn trên cùng cửa sổ $512$ token) trong khi chi phí embedding chỉ chiếm $4{,}19\text{M}$ ($\approx 14{,}2\%$ tổng $29{,}6\text{M}$ tham số của GPT chính), tránh tình trạng embedding $8{,}39\text{M}$ ở $V = 16{,}384$ lấn át dung lượng khối Transformer ở các mô hình nhỏ $10\text{M}$--$20\text{M}$. Phục vụ thí nghiệm \textit{data scaling}, $3$ tập con lồng nhau ($S_{10\%} \subset S_{25\%} \subset S_{50\%} \subset S_{100\%}$) được trích nguyên lát cắt \texttt{uint16} từ \texttt{train.bin} sau hoán vị cố định \texttt{seed = 42} và dùng chung \texttt{val}/\texttt{test}/\texttt{tokenizer.json} (Bảng~\ref{tab:data-scaling-subsets}).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Phiên bản} & \textbf{Số bài} & \textbf{Token (M)} & \textbf{Ký tự (M)} & \textbf{C/Tok} \\
+\midrule
+\texttt{frac0.10} & 30{,}280  & 26{,}43  & 90{,}69  & 3{,}432 \\
+\texttt{frac0.25} & 75{,}700  & 65{,}75  & 225{,}93 & 3{,}436 \\
+\texttt{frac0.50} & 151{,}400 & 131{,}97 & 453{,}47 & 3{,}436 \\
+\texttt{1.00 (gốc)} & 302{,}801 & 263{,}99 & 907{,}41 & 3{,}437 \\
+\bottomrule
+\end{tabular}
+\caption{Các tập con huấn luyện lồng nhau cho thí nghiệm \textit{data scaling} (\texttt{seed = 42}, dùng chung \texttt{val}/\texttt{test} và chung \texttt{tokenizer\_hash}).}
+\label{tab:data-scaling-subsets}
+\end{table}
+
+\subsection{Thiết lập huấn luyện và Thước đo đánh giá}
+\label{sec:exp-setup}
+Mọi mô hình được huấn luyện và đánh giá trên cùng ngữ cảnh \texttt{block\_size = ctx = 512}. Mô hình Mini-GPT chính ($8$ tầng $\times 512$, $8$ head, $\approx 25{,}2\text{M}$ tham số phi-embedding, $\approx 29{,}6\text{M}$ tổng) được huấn luyện tới $\approx 500\text{M}$ token ($\approx 1{,}9$ epoch); các điểm \textit{scaling} tuân theo luật ngân sách $D = 20 \times N_{\text{non-emb}}$ kèm warmup và cosine decay về \texttt{min\_lr} tại cuối ngân sách \citep{hoffmann-etal-2022-chinchilla}. Hai chỉ số định lượng trên tập \texttt{test} đóng băng ($2{,}777{,}879$ token, $N_{\text{chars}} = 9{,}599{,}416$ ký tự) là:
+\begin{equation}
+    \text{PPL} = \exp\left(\frac{\text{NLL}}{N_{\text{tokens}}}\right), \quad
+    \text{BPC} = \frac{\text{NLL}}{N_{\text{chars}} \cdot \ln 2}.
+\end{equation}
+\textit{[TV2 và TV3 điền thêm thông số phần cứng GPU Colab Pro, batch size hiệu dụng, learning rate đỉnh/cuối, optimizer AdamW ($\beta_1, \beta_2$, weight decay, grad clip), precision (\texttt{bf16}/\texttt{fp16}) và thời gian huấn luyện thực tế của từng mô hình.]}
+
+\subsection{Kết quả so sánh chính với Baseline}
+\label{sec:exp-main-results}
+Bảng~\ref{tab:main-results} tổng hợp hiệu năng giữa hai mô hình cơ sở ($n$-gram, LSTM) và Mini-GPT chính trên cùng bộ \texttt{v1\_bpe8192/test.bin} với ngữ cảnh \texttt{ctx = 512}.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Mô hình} & \textbf{Params} & \textbf{Val PPL} & \textbf{Test PPL} & \textbf{BPC} \\
+\midrule
+$n$-gram ($n=3/5$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+LSTM (tự cài) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+Mini-GPT (8L$\times$512) & 29{,}6M & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+\bottomrule
+\end{tabular}
+\caption{So sánh kết quả chính trên tập kiểm thử đóng băng \texttt{v1\_bpe8192/test.bin} ở \texttt{ctx = 512} (\textit{TV2/TV3 điền số liệu thật}).}
+\label{tab:main-results}
+\end{table}
+
+\textit{[TV2 và TV3 bổ sung nhận xét đối chiếu tốc độ hội tụ, mức giảm Perplexity/BPC của Mini-GPT so với $n$-gram và LSTM cùng cỡ trên ngữ cảnh $512$.]}

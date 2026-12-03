@@ -1,0 +1,65 @@
+% !TeX program = xelatex
+% !BIB program = bibtex
+% Biên dịch bằng XeLaTeX (khuyến nghị) hoặc LuaLaTeX + BibTeX
+\documentclass[11pt]{article}
+
+\usepackage[final]{acl}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+\setotherlanguage{english}
+
+\IfFontExistsTF{TeX Gyre Termes}{%
+    \setmainfont{TeX Gyre Termes}%
+}{%
+    \setmainfont{Times New Roman}%
+}
+\IfFontExistsTF{TeX Gyre Heros}{%
+    \setsansfont{TeX Gyre Heros}%
+}{%
+    \setsansfont{Arial}%
+}
+\IfFontExistsTF{TeX Gyre Cursor}{%
+    \setmonofont{TeX Gyre Cursor}[Scale=0.9]%
+}{%
+    \setmonofont{Consolas}[Scale=0.88]%
+}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+
+\title{Xây dựng và Khảo sát Mở rộng Mô hình Ngôn ngữ nhỏ (Mini-GPT) cho Tiếng Việt \\ \large Báo cáo Giữa kỳ (Milestone)}
+
+\author{
+  Phạm Quang Minh \\
+  MSV: 24022410 \\
+  \texttt{[24022410@vnu.edu.vn]}
+  \And
+  Trần Đức Quang \\
+  MSV: 24022435 \\
+  \texttt{[24022435@vnu.edu.vn]}
+  \And
+  Lê Tiến Thành \\
+  MSV: 24022453 \\
+  \texttt{[24022453@vnu.edu.vn]}
+  \AND
+  \normalfont Trường Đại học Công nghệ -- Đại học Quốc gia Hà Nội (UET--VNU)
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Báo cáo giữa kỳ trình bày tiến độ 3 tuần đầu thực hiện đề tài xây dựng mô hình ngôn ngữ tự hồi quy cỡ nhỏ kiểu GPT từ đầu cho tiếng Việt trên ngữ liệu Wikipedia tiếng Việt (\texttt{20231101.vi}). Đến mốc Milestone, nhóm đã hoàn thiện toàn bộ hạ tầng dữ liệu và bộ tách từ Regex-BPE tự cài đặt (\texttt{v1\_bpe8192}, $308{,}956$ bài sạch, $263{,}99\text{M}$ token huấn luyện, không có rò rỉ dữ liệu trùng khớp), chuẩn bị xong các tập con lồng nhau cho thí nghiệm \textit{data scaling} và triển khai các mô hình baseline ($n$-gram, LSTM) cùng kiến trúc Mini-GPT ($8\text{ layer} \times 512$, $\approx 29{,}6\text{M}$ tham số) trên cùng cửa sổ ngữ cảnh $512$ token.
+\end{abstract}
+
+\input{sections/01_intro_progress}
+\input{sections/02_data}
+\input{sections/03_baselines_gpt}
+\input{sections/04_challenges_plan}
+
+\bibliography{references}
+
+\end{document}

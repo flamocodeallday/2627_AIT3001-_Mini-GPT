@@ -43,3 +43,14 @@ paths:
   fixtures_file: "fixtures/sample_vi_wiki.jsonl"
   interim_dir: "data/interim/cleaned_splits"
   processed_dir: "data/processed"
+
+releases:
+  v0_byte:
+    drive_folder_url: "https://drive.google.com/drive/folders/1rGPjZXgi_NKcFNYaWkh2PLC1CqsP7Phn?hl=vi"
+    expected_vocab_size: 257
+    expected_eos_id: 256
+  v1_bpe8192:
+    drive_folder_url: "https://drive.google.com/drive/folders/1uR8okWCh4y1EnIcqfWxdLkEtsV6sTXgm?hl=vi"
+    expected_vocab_size: 8192
+    expected_eos_id: 256
+    expected_tokenizer_hash: "951cb42b935d6a837c568a57610749a6ce1be4ce6c0d323c77ee697ae4957f68"

@@ -1,0 +1,60 @@
+\section{Dữ liệu và Bộ tách từ (Data)}
+\label{sec:data}
+
+\subsection{Nguồn dữ liệu và Tiền xử lý}
+Nhóm sử dụng tập dữ liệu Wikipedia tiếng Việt từ nguồn \texttt{wikimedia/wikipedia} cấu hình \texttt{20231101.vi} ($\approx 1{,}6\text{ GB}$ văn bản thô, $\approx 1{,}29\text{ triệu}$ bài), phân phối theo giấy phép kép CC BY-SA 3.0 và GFDL \citep{wikimedia-wikipedia-2023}. Toàn bộ quy trình xử lý được cài đặt dạng luồng (\textit{streaming}) để tránh tràn RAM và tuân thủ nghiêm ngặt thứ tự: \textit{chuẩn hóa $\rightarrow$ lọc chất lượng $\rightarrow$ khử trùng lặp $\rightarrow$ chia tập $\rightarrow$ huấn luyện tokenizer (chỉ trên tập \texttt{train}) $\rightarrow$ đóng gói nhị phân}.
+
+Ở bước \texttt{normalize\_text}, văn bản được đưa về dạng Unicode dựng sẵn \textbf{NFC}, loại bỏ ký tự điều khiển vô hình (\texttt{Cc}, \texttt{Cf}, trừ \texttt{\textbackslash n} và \texttt{\textbackslash t}), dọn thẻ HTML/tàn dư bảng biểu Wiki, cắt bỏ 7 mục cuối bài đặc thù tiếng Việt khi xuất hiện ở đầu dòng (\textit{Xem thêm, Tham khảo, Chú thích, Liên kết ngoài, Đọc thêm, Tài liệu tham khảo, Nguồn}) và gom khoảng trắng thừa nhưng vẫn bảo toàn cấu trúc ngắt đoạn (\texttt{\textbackslash n\textbackslash n}). Tiếp theo, \texttt{filter\_documents} giữ lại các bài có độ dài tối thiểu $250$ ký tự sau chuẩn hóa, tỷ lệ ký tự hợp lệ (chữ cái Latinh/tiếng Việt, số, dấu câu chuẩn, khoảng trắng) $\ge 0{,}85$ và tỷ lệ chữ cái Latinh/tiếng Việt $\ge 0{,}45$ nhằm loại bỏ bài sơ khai, trang toàn bảng số hoặc văn bản ngoại ngữ. Sau lọc, \texttt{dedup\_exact} loại bản trùng chính xác bằng mã băm SHA-256 trên chuỗi UTF-8 sạch.
+
+\subsection{Chia tập và Kiểm định chất lượng}
+Tập bài viết sạch và duy nhất gồm $308{,}956$ bài ($926{,}555{,}598$ ký tự; phân vị độ dài: $\min = 250$, trung vị $1{,}204$, $p_{95} = 11{,}185$, $\max = 509{,}325$ ký tự) được chia theo cấp độ tài liệu bằng bộ sinh ngẫu nhiên cố định \texttt{seed = 42} theo tỷ lệ $98\% / 1\% / 1\%$ thành \texttt{train}, \texttt{val} và \texttt{test} đóng băng (Bảng~\ref{tab:corpus-stats}).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Split} & \textbf{Số bài} & \textbf{Ký tự (M)} & \textbf{Token (M)} & \textbf{C/Tok} & \textbf{Dead (\%)} \\
+\midrule
+\texttt{train} & 302{,}801 & 907{,}41 & 263{,}99 & 3{,}437 & 48 (0{,}59\%) \\
+\texttt{val}   & 3{,}011   & 9{,}55   & 2{,}78   & 3{,}440 & 188 (2{,}29\%) \\
+\texttt{test}  & 3{,}144   & 9{,}60   & 2{,}78   & 3{,}456 & 169 (2{,}06\%) \\
+\midrule
+\textbf{Tổng}  & 308{,}956 & 926{,}56 & 269{,}54 & 3{,}438 & --- \\
+\bottomrule
+\end{tabular}
+\caption{Thống kê bộ dữ liệu chính thức \texttt{v1\_bpe8192} (C/Tok: số ký tự sạch trên mỗi token; Dead: số token có tần suất $= 0$ trong tổng số $V = 8{,}192$).}
+\label{tab:corpus-stats}
+\end{table}
+
+\paragraph{Kiểm tra rò rỉ dữ liệu (Leakage) và Token chết.}
+Kiểm tra băm SHA-256 toàn phần ghi nhận \textbf{0} bài trùng lặp chính xác giữa \texttt{train--val}, \texttt{train--test} và \texttt{val--test}. Với kiểm tra gần trùng trên mẫu ngẫu nhiên ($20{,}000$ bài \texttt{train} $\times$ $500$ bài mỗi tập đánh giá, dùng word 5-shingle kết hợp MinHash LSH và kiểm chứng Jaccard chính xác $\ge 0{,}80$), chỉ ghi nhận $2/500$ bài ($0{,}4\%$) ở \texttt{val} ($\text{Jaccard}_{\max} = 0{,}944$) và $2/500$ bài ($0{,}4\%$) ở \texttt{test} ($\text{Jaccard}_{\max} = 0{,}939$). Kiểm tra thủ công cho thấy các cặp này đều là bài Wikipedia sinh tự động theo khung cố định (\textit{bot boilerplate} về quận Hoa Kỳ, đô thị Tây Ban Nha hoặc loài thực vật), không phải lỗi rò rỉ khi chia tập.
+
+Trên \texttt{train.bin} ($503{,}52\text{ MiB}$), chỉ có $48/8{,}192$ ($0{,}59\%$) token có tần suất $0$ (chủ yếu là byte đơn ít gặp như ký tự điều khiển trong dải $0..255$) và duy nhất \textbf{1} token ghép trong dải $257..8191$ bị ``chết'' (thực chất là tiền tố byte trung gian đã bị gộp tiếp thành âm tiết hoàn chỉnh). Tỷ lệ nén ký tự trên mỗi token đồng đều ở cả ba tập ($3{,}437$--$3{,}456$).
+
+\subsection{Bộ tách từ tự cài đặt và Lựa chọn \texorpdfstring{$V = 8{,}192$}{V = 8192}}
+Nhóm tự cài đặt bộ tách từ Byte-level Regex-BPE (\texttt{CustomBPE}) dựa trên thuật toán BPE \citep{sennrich-etal-2016-neural}, không sử dụng mã nguồn bên ngoài để đóng gói dữ liệu chính \citep{kudo-richardson-2018-sentencepiece}. Khác biệt cốt lõi phục vụ tiếng Việt là biểu thức tách tiền xử lý giữ liền chữ cái Unicode cùng dấu tổ hợp (\texttt{[\textbackslash p\{L\}\textbackslash p\{M\}]+}), tách riêng cụm tối đa 3 chữ số và dấu câu. Quá trình huấn luyện gom tần suất trên các cụm tiền xử lý duy nhất kết hợp chỉ mục đảo và max-heap cập nhật gia tăng giúp train trên mẫu $40\text{ MiB}$ từ \texttt{train} chỉ mất dưới 30 giây bằng Python thuần; quá trình mã hóa dùng \textit{memoization cache} và xử lý song song theo lô qua \texttt{ProcessPoolExecutor} ra mảng \texttt{uint16}, chèn đúng một token \texttt{eos\_id = 256} giữa hai tài liệu. Theo mặc định (\texttt{allow\_special=False}), mọi chuỗi văn bản thô kể cả \texttt{<|endoftext|>} đều được mã hóa như byte thường để tránh ngắt ngữ cảnh ngoài ý muốn.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Bộ} & \textbf{Vocab} & \textbf{Train(s)} & \textbf{B/Tok} & \textbf{C/Tok} & \textbf{Fert.} & \textbf{Emb(512)} \\
+\midrule
+Custom & 4{,}096  & 23{,}26 & 4{,}119 & 3{,}218 & 1{,}470 & 2{,}10M \\
+HF     & 4{,}096  & 4{,}93  & 4{,}097 & 3{,}201 & 1{,}478 & ---     \\
+Custom & \textbf{8{,}192}  & 26{,}96 & 4{,}408 & 3{,}444 & 1{,}374 & 4{,}19M \\
+HF     & 8{,}192  & 5{,}90  & 4{,}396 & 3{,}435 & 1{,}377 & ---     \\
+Custom & 16{,}384 & 28{,}52 & 4{,}604 & 3{,}597 & 1{,}315 & 8{,}39M \\
+HF     & 16{,}384 & 6{,}61  & 4{,}597 & 3{,}592 & 1{,}317 & ---     \\
+\bottomrule
+\end{tabular}
+\caption{Khảo sát cỡ từ vựng trên mẫu $40\text{ MiB}$ (đánh giá trên toàn bộ $3{,}011$ bài \texttt{val}), đối chiếu với HuggingFace \texttt{tokenizers}. B/Tok: byte/token; Fert.: token/từ; Emb(512): tham số embedding weight tying ở $d_{\text{model}}=512$.}
+\label{tab:vocab-benchmark}
+\end{table}
+
+\paragraph{Lý do chốt $V = 8{,}192$ và Kiểm định nội bộ.}
+Bảng~\ref{tab:vocab-benchmark} cho thấy \texttt{CustomBPE} đạt độ nén và \textit{fertility} tương đương (thậm chí nhỉnh hơn nhẹ nhờ regex gom dấu tiếng Việt) so với cài đặt tham chiếu \texttt{tokenizers}. Khi tăng $V$ từ $4{,}096$ lên $8{,}192$, độ nén tăng từ $4{,}119$ lên $4{,}408$ byte/token và \textit{fertility} giảm từ $1{,}470$ xuống $1{,}374$ (chứa thêm $\approx 7\%$ thông tin trong cùng cửa sổ $512$ token), trong khi ma trận embedding chỉ tốn $4{,}19\text{M}$ tham số ($\approx 14{,}2\%$ tổng $29{,}6\text{M}$ tham số của GPT chính). Ngược lại, nâng lên $16{,}384$ chỉ giảm nhẹ \textit{fertility} thêm $0{,}059$ nhưng làm chi phí embedding tăng gấp đôi lên $8{,}39\text{M}$ (chiếm quá lớn ngân sách các mô hình nhỏ $10\text{M}$--$20\text{M}$). Kiểm định bảng $7{,}935$ token ghép của \texttt{v1\_bpe8192} cho thấy $97{,}81\%$ giải mã UTF-8 hợp lệ, $91{,}12\%$ là token chữ cái Latinh/tiếng Việt, độ dài trung bình $4{,}82$ byte. Phiên bản \texttt{v1\_bpe8192} cùng 3 tập con lồng nhau cho Data Scaling (\texttt{frac0.10}: $26{,}43\text{M}$; \texttt{frac0.25}: $65{,}75\text{M}$; \texttt{frac0.50}: $131{,}97\text{M}$ token, dùng chung \texttt{val}/\texttt{test}) đã được phát hành kèm kiểm định SHA-256.

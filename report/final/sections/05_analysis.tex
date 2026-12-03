@@ -1,0 +1,46 @@
+\section{Phân tích và Thí nghiệm mở rộng (Analysis)}
+\label{sec:analysis}
+
+\subsection{Khảo sát Mở rộng Mô hình (Model Scaling)}
+\label{sec:analysis-model-scaling}
+\textit{[Thành viên 3 điền kết quả thí nghiệm model scaling trên $4$--$5$ cỡ mô hình Mini-GPT cố định cùng bộ dữ liệu \texttt{v1\_bpe8192}, cùng \texttt{ctx = 512} và tuân theo luật ngân sách $D = 20 \times N_{\text{non-emb}}$ \citep{kaplan-etal-2020-scaling,hoffmann-etal-2022-chinchilla}: bảng thông số từng cấu hình ($N_{\text{non-emb}}$, $D$, steps, val/test loss, PPL), đồ thị log--log loss theo số tham số phi-embedding và nhận xét xu hướng hàm lũy thừa.]}
+
+\subsection{Khảo sát Mở rộng Dữ liệu (Data Scaling)}
+\label{sec:analysis-data-scaling}
+Bổ sung song song cho \textit{model scaling}, thí nghiệm \textit{data scaling} cố định một cấu hình Mini-GPT tầm trung và một ngân sách compute duy nhất $D_{\text{budget}} = 20 \times N_{\text{non-emb}}$, chỉ thay đổi lượng dữ liệu huấn luyện duy nhất qua $4$ tập con lồng nhau trong Bảng~\ref{tab:data-scaling-subsets} ($10\% \rightarrow 25\% \rightarrow 50\% \rightarrow 100\%$). Thiết kế này kiểm định trực tiếp hai giả thuyết: (H1) mất mát đánh giá cải thiện đơn điệu theo log quy mô dữ liệu với lợi ích biên giảm dần; và (H2) dưới cùng ngân sách token xử lý, các tập nhỏ ($10\%$, $25\%$) lặp qua nhiều epoch hơn nên xuất hiện khoảng cách tổng quát hóa ($\text{val\_loss} - \text{train\_loss}$) sớm hơn.
+
+\textit{[TV1 và TV2 điền bảng/đồ thị \texttt{best\_val\_loss}, \texttt{final\_val\_loss}, \texttt{test\_ppl} và số epoch lặp qua từng mốc \texttt{frac0.10}, \texttt{frac0.25}, \texttt{frac0.50}, \texttt{1.00} sau khi chạy trên Colab Pro.]}
+
+\subsection{Nghiên cứu Cắt bỏ (Ablation Studies)}
+\label{sec:analysis-ablation}
+\paragraph{Ablation kiến trúc (TV2).}
+\textit{[Điền kết quả bật/tắt các thành phần hiện đại (RoPE thay positional embedding học được, RMSNorm thay LayerNorm, SwiGLU thay GELU MLP, so sánh độ sâu vs độ rộng) trên cùng ngân sách huấn luyện cố định.]}
+
+\paragraph{Ablation kích thước từ vựng (TV1/TV2).}
+\textit{[So sánh các mô hình cùng ngân sách compute huấn luyện trên \texttt{v1\_bpe4096}, \texttt{v1\_bpe8192} và \texttt{v1\_bpe16384}. Vì các mô hình dùng tokenizer khác nhau nên phép so sánh bắt buộc sử dụng thước đo bất biến theo tokenizer là Bits-Per-Character (BPC) trên cùng văn bản sạch \texttt{test}.]}
+
+\subsection{Đánh giá Chiến lược Sinh văn bản (Sampling)}
+\label{sec:analysis-sampling}
+Sử dụng bộ $20$ \textit{prompt} tiếng Việt đa lĩnh vực trong \texttt{configs/prompts.txt} và script đánh giá tự động \texttt{scripts/eval\_sampling.py}, nhóm đo độ đa dạng từ vựng qua \texttt{distinct-$n$} (tỷ lệ $n$-gram duy nhất trên tổng số $n$-gram sinh ra) và tỷ lệ thoái hóa lặp $n$-gram ($\text{rep-}n = 1 - \text{distinct-}n$) giữa các chiến lược giải mã (Bảng~\ref{tab:sampling-results}).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Chiến lược} & \textbf{Len} & \textbf{Dist-1} & \textbf{Dist-2} & \textbf{Rep-2} & \textbf{Rep-3} \\
+\midrule
+Greedy ($T=0$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+Temp ($T=0{,}8$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+Top-$k$ ($k=40$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+Top-$p$ ($p=0{,}9$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+\bottomrule
+\end{tabular}
+\caption{Đánh giá độ đa dạng (\texttt{distinct-$n$}) và tỷ lệ lặp (\texttt{rep-$n$}) của các chiến lược sinh trên $20$ \textit{prompt} chuẩn (\textit{TV2 sinh mẫu và TV1/TV2 điền kết quả đo từ \texttt{scripts/eval\_sampling.py}}).}
+\label{tab:sampling-results}
+\end{table}
+
+\subsection{Phân tích lỗi và Ví dụ minh họa}
+\label{sec:analysis-errors}
+\textit{[TV1 và TV3 phối hợp phân tích lỗi định lượng theo nhóm token (tên riêng tiếng Việt/nước ngoài, mốc thời gian/số liệu, thực thể hiếm), trực quan hóa ma trận attention (TV3) và chọn $2$--$3$ cặp ví dụ sinh văn bản tiêu biểu (đầu ra tốt vs đầu ra lặp hoặc sai thực tế) để minh họa giới hạn của mô hình $30\text{M}$ tham số.]}
