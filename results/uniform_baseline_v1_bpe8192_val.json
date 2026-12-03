@@ -1,0 +1,28 @@
+{
+  "model_name": "uniform_baseline",
+  "data_version": "v1_bpe8192",
+  "split": "val",
+  "tag": "official",
+  "ctx": 512,
+  "is_full_split": true,
+  "total_nll": 25006185.63,
+  "num_tokens": 2775100,
+  "n_chars": 9546585,
+  "avg_nll": 9.010913,
+  "perplexity": 8192.0,
+  "bpc": 3.778974,
+  "params": {
+    "total_params": 0,
+    "non_embedding_params": 0
+  },
+  "train_tokens": 0,
+  "train_config": {
+    "type": "uniform",
+    "vocab_size": 8192
+  },
+  "hardware": "cuda:NVIDIA GeForce RTX 3050 Laptop GPU",
+  "eval_time_sec": 0.0,
+  "timestamp": "2026-12-02T10:32:35",
+  "git_commit": "5def88f",
+  "git_dirty": false
+}

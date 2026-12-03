@@ -88,6 +88,22 @@ class BaseLanguageModel(ABC):
         return {"total_params": 0, "non_embedding_params": 0}
 
 
+class UniformLM(BaseLanguageModel):
+    """Mô hình kiểm thử an toàn (baseline ngẫu nhiên đều): P(x) = 1 / vocab_size."""
+
+    def __init__(self, vocab_size: int, tokenizer_hash: Optional[str] = None, name: str = "uniform_baseline"):
+        super().__init__(name=name, vocab_size=vocab_size, tokenizer_hash=tokenizer_hash)
+        self.train_tokens = 0
+        self.train_config = {"type": "uniform", "vocab_size": int(vocab_size)}
+
+    def nll(self, token_ids: np.ndarray, ctx: int = 512) -> Tuple[float, int]:
+        n = len(token_ids)
+        if n <= 1:
+            return 0.0, 0
+        num_eval = n - 1
+        return float(num_eval * math.log(self.vocab_size)), int(num_eval)
+
+
 @dataclass
 class EvalMetrics:
     model_name: str
