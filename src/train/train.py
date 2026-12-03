@@ -37,6 +37,10 @@ from src.train.schedule import get_lr
 # --------------------------------------------------------------------------------------
 # Todd's exercise
 # --------------------------------------------------------------------------------------
+# Optional model.* keys in the yaml that override the preset's architecture (ablation, plan section 7).
+ARCH_KEYS = ("pos_type", "norm_type", "mlp_type", "mlp_hidden", "rope_theta")
+
+
 def train_step(
     model: nn.Module,
     optimizer: torch.optim.Optimizer,
@@ -254,16 +258,21 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
             raise ValueError("Checkpoint was trained with a different tokenizer than data.dir")
     else:
         m = cfg["model"]
+        # Architecture switches for the ablation (pos_type / norm_type / mlp_type / ...), optional in yaml.
+        arch = {k: m[k] for k in ARCH_KEYS if m.get(k) is not None}
         model_cfg = make_config(
             m.get("preset", "main_30m"),
             vocab_size=int(meta["vocab_size"]),
             block_size=int(m.get("block_size", 512)),
             dropout=float(m.get("dropout", 0.0)),
+            **arch,
         )
 
     budget = compute_budget(cfg, model_cfg)
     run_id = args.run_id or (resume_ckpt["train_args"].get("run_id") if resume_ckpt else None) or (
-        f"gpt_{cfg['model'].get('preset', 'custom')}_{meta['version']}_{datetime.now():%Y%m%d-%H%M%S}"
+        f"gpt_{cfg['model'].get('preset', 'custom')}"
+        + ("" if model_cfg.arch_tag == "base" else f"_{model_cfg.arch_tag.replace('+', '-')}")
+        + f"_{meta['version']}_{datetime.now():%Y%m%d-%H%M%S}"
     )
     out_dir = Path(args.out_dir) / run_id
     autocast_ctx, scaler, precision = autocast_and_scaler(device)

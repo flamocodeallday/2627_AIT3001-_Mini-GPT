@@ -8,6 +8,10 @@ Who wrote what (also recorded in docs/ai_usage/role2_gpt.md):
 Rules for the core: do NOT use `F.scaled_dot_product_attention`, `nn.MultiheadAttention`
 or `nn.TransformerDecoderLayer` here. They are only allowed in tests, as a reference.
 
+Architecture switches (GPTConfig.pos_type / norm_type / mlp_type, plan section 7 ablation):
+  * RMSNorm, SwiGLUMLP, RotaryEmbedding and apply_rotary are the LLaMA-style variants.
+    Defaults keep the GPT-2-style model (learned positions, LayerNorm, GELU MLP) bit-for-bit.
+
 Shape legend: B = batch, T = sequence length (<= block_size), C = n_embd,
 H = n_head, D = head_dim = C // H, V = vocab_size.
 """
@@ -25,14 +29,108 @@ from src.model.config import GPTConfig
 from src.model.sampling import sample_next_token
 
 
+class RMSNorm(nn.Module):
+    """Root-mean-square norm (Zhang & Sennrich 2019), used by LLaMA instead of LayerNorm.
+
+    y = x / sqrt(mean(x^2) + eps) * g
+    Differences from LayerNorm: no mean subtraction (no re-centering) and no bias, only a learned gain g.
+    Computed in float32 for stability under bf16/fp16 autocast, then cast back.
+    """
+
+    def __init__(self, dim: int, eps: float = 1e-6) -> None:
+        super().__init__()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(dim))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """x: (..., C) -> (..., C)."""
+        x32 = x.float()
+        rms_inv = torch.rsqrt(x32.pow(2).mean(dim=-1, keepdim=True) + self.eps)   # (..., 1)
+        return (x32 * rms_inv).type_as(x) * self.weight
+
+
+def make_norm(config: GPTConfig) -> nn.Module:
+    """LayerNorm (default) or RMSNorm, chosen by config.norm_type."""
+    if config.norm_type == "rmsnorm":
+        return RMSNorm(config.n_embd)
+    return nn.LayerNorm(config.n_embd, bias=config.bias)
+
+
+class RotaryEmbedding(nn.Module):
+    """Pre-computed cos/sin tables for RoPE (Su et al. 2021, RoFormer).
+
+    Pair i of a head (dims 2i, 2i+1) is rotated by angle m * theta_i at position m,
+    with theta_i = base^(-2i / D), i = 0 .. D/2 - 1 (fast rotation for low i, slow for high i).
+    The tables are buffers with persistent=False: derived from (block_size, D, base), never trained,
+    never saved in checkpoints.
+    """
+
+    def __init__(self, head_dim: int, max_len: int, base: float = 10000.0) -> None:
+        super().__init__()
+        inv_freq = base ** (-torch.arange(0, head_dim, 2, dtype=torch.float32) / head_dim)  # (D/2,)
+        pos = torch.arange(max_len, dtype=torch.float32)                                   # (T_max,)
+        angles = torch.outer(pos, inv_freq)                                                # (T_max, D/2)
+        self.register_buffer("cos", angles.cos(), persistent=False)
+        self.register_buffer("sin", angles.sin(), persistent=False)
+
+    def forward(self, T: int) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return (cos, sin) for positions 0..T-1, each (T, D/2)."""
+        return self.cos[:T], self.sin[:T]
+
+
+def apply_rotary(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
+    """Rotate each pair (x[2i], x[2i+1]) of the last dim by the position's angle.
+
+    x: (B, H, T, D); cos, sin: (T, D/2). Returns a tensor of the same shape and dtype.
+        [x1']   [cos  -sin] [x1]
+        [x2'] = [sin   cos] [x2]
+    Key property: <R_m q, R_n k> depends only on (m - n), so attention scores see RELATIVE positions.
+    """
+    x32 = x.float()
+    x1, x2 = x32[..., 0::2], x32[..., 1::2]          # (B, H, T, D/2) each: even / odd dims
+    out1 = x1 * cos - x2 * sin
+    out2 = x1 * sin + x2 * cos
+    out = torch.stack((out1, out2), dim=-1).flatten(-2)  # interleave back -> (B, H, T, D)
+    return out.type_as(x)
+
+
+class SwiGLUMLP(nn.Module):
+    """Gated feed-forward used by LLaMA: down( SiLU(gate(x)) * up(x) ), then dropout.
+
+    gate, up: C -> h;  down: C <- h.  h = config.ffn_hidden (~8C/3, same parameter count as the GELU MLP).
+    Naming: `fc_out` is the down projection so the GPT-2 scaled init on '*mlp.fc_out.weight' still applies.
+    """
+
+    def __init__(self, config: GPTConfig) -> None:
+        super().__init__()
+        h = config.ffn_hidden
+        self.fc_gate = nn.Linear(config.n_embd, h, bias=config.bias)
+        self.fc_in = nn.Linear(config.n_embd, h, bias=config.bias)     # "up" projection
+        self.fc_out = nn.Linear(h, config.n_embd, bias=config.bias)    # "down" projection
+        self.dropout = nn.Dropout(config.dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """x: (B, T, C) -> (B, T, C), position-wise."""
+        x = F.silu(self.fc_gate(x)) * self.fc_in(x)   # (B, T, h): the gate decides how much of `up` passes
+        x = self.fc_out(x)
+        return self.dropout(x)
+
+
+def make_mlp(config: GPTConfig) -> nn.Module:
+    """GELU MLP (default) or SwiGLU MLP, chosen by config.mlp_type."""
+    if config.mlp_type == "swiglu":
+        return SwiGLUMLP(config)
+    return MLP(config)
+
+
 class MLP(nn.Module):
     """Position-wise feed-forward network: C -> 4C -> GELU -> C, then dropout."""
 
     def __init__(self, config: GPTConfig) -> None:
         super().__init__()
-        self.fc_in = nn.Linear(config.n_embd, 4 * config.n_embd, bias=config.bias)
+        self.fc_in = nn.Linear(config.n_embd, config.ffn_hidden, bias=config.bias)
         self.act = nn.GELU()
-        self.fc_out = nn.Linear(4 * config.n_embd, config.n_embd, bias=config.bias)
+        self.fc_out = nn.Linear(config.ffn_hidden, config.n_embd, bias=config.bias)
         self.dropout = nn.Dropout(config.dropout)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -68,6 +166,11 @@ class CausalSelfAttention(nn.Module):
         # block_size, so it is not stored in checkpoints (smaller files, no load mismatches).
         mask = torch.tril(torch.ones(config.block_size, config.block_size, dtype=torch.bool))
         self.register_buffer("causal_mask", mask.view(1, 1, config.block_size, config.block_size), persistent=False)
+        # RoPE: rotate q and k (never v) after splitting heads, before q @ k^T.
+        self.rotary = (
+            RotaryEmbedding(config.head_dim, config.block_size, config.rope_theta)
+            if config.pos_type == "rope" else None
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """x: (B, T, C) -> (B, T, C).
@@ -85,6 +188,11 @@ class CausalSelfAttention(nn.Module):
         q = q.view(B, T, H, D).transpose(1, 2) # shape B, H, T, D
         k = k.view(B, T, H, D).transpose(1, 2) # shape B, H, T, D
         v = v.view(B, T, H, D).transpose(1, 2) # shape B, H, T, D
+
+        if self.rotary is not None:
+            cos, sin = self.rotary(T)                # (T, D/2) each
+            q = apply_rotary(q, cos, sin)
+            k = apply_rotary(k, cos, sin)
 
         scores = q @ k.transpose(-2, -1) / math.sqrt(D)
         mask = self.causal_mask[:, :, :T, :T]      # (1, 1, T, T)
@@ -105,10 +213,10 @@ class Block(nn.Module):
 
     def __init__(self, config: GPTConfig) -> None:
         super().__init__()
-        self.norm_attn = nn.LayerNorm(config.n_embd, bias=config.bias)
+        self.norm_attn = make_norm(config)
         self.attn = CausalSelfAttention(config)
-        self.norm_mlp = nn.LayerNorm(config.n_embd, bias=config.bias)
-        self.mlp = MLP(config)
+        self.norm_mlp = make_norm(config)
+        self.mlp = make_mlp(config)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """x: (B, T, C) -> (B, T, C). Pre-norm: normalize the INPUT of each sub-layer, add its output back to x."""
@@ -120,16 +228,19 @@ class Block(nn.Module):
 
 
 class GPT(nn.Module):
-    """Token + learned position embeddings -> n_layer Blocks -> final LayerNorm -> lm_head."""
+    """Token (+ learned position) embeddings -> n_layer Blocks -> final norm -> lm_head.
+
+    With pos_type="rope" there is no position embedding table: positions enter inside attention.
+    """
 
     def __init__(self, config: GPTConfig) -> None:
         super().__init__()
         self.config = config
         self.tok_emb = nn.Embedding(config.vocab_size, config.n_embd)
-        self.pos_emb = nn.Embedding(config.block_size, config.n_embd)
+        self.pos_emb = nn.Embedding(config.block_size, config.n_embd) if config.pos_type == "learned" else None
         self.drop = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
-        self.norm_f = nn.LayerNorm(config.n_embd, bias=config.bias)
+        self.norm_f = make_norm(config)
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
 
         if config.tie_weights:
@@ -173,10 +284,11 @@ class GPT(nn.Module):
         if T > self.config.block_size: 
             raise ValueError(f"Sequence length can not exceed block size, {T} > {self.config.block_size}")
 
-        tok = self.tok_emb(idx)
-        pos = torch.arange(T, device = idx.device)
-        pos = self.pos_emb(pos)
-        x = self.drop(tok + pos)
+        x = self.tok_emb(idx)
+        if self.pos_emb is not None:                          # learned absolute positions
+            pos = torch.arange(T, device = idx.device)
+            x = x + self.pos_emb(pos)
+        x = self.drop(x)
 
         for block in self.blocks: 
             x = block(x)
@@ -204,7 +316,8 @@ class GPT(nn.Module):
         total = sum(p.numel() for p in self.parameters())
         if exclude_embeddings:
             total -= self.tok_emb.weight.numel()                   # tok_emb
-            total -= self.pos_emb.weight.numel()                  # pos_emb
+            if self.pos_emb is not None:                          # RoPE has no pos_emb
+                total -= self.pos_emb.weight.numel()              # pos_emb
             if self.lm_head.weight is not self.tok_emb.weight:   # KHÔNG tie
                 total -= self.lm_head.weight.numel()               # lm_head
         return total

@@ -9,13 +9,20 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, fields
 from typing import Any
 
-# Only these values are implemented today. The other names are reserved for the
-# week-4 ablations (RoPE / RMSNorm / SwiGLU) so checkpoints stay forward-compatible.
+# Architecture switches for the LLaMA-style ablation (plan section 7). The defaults
+# ("learned", "layernorm", "gelu") reproduce the GPT-2-style model of the main run exactly,
+# so every existing checkpoint and config keeps its behaviour.
+#   pos_type:  "learned" = learned absolute position embedding | "rope" = rotary (RoFormer)
+#   norm_type: "layernorm"                                     | "rmsnorm" (Zhang & Sennrich 2019)
+#   mlp_type:  "gelu" = C -> 4C -> GELU -> C                   | "swiglu" (Shazeer 2020, LLaMA)
 _IMPLEMENTED = {
-    "pos_type": {"learned"},
-    "norm_type": {"layernorm"},
-    "mlp_type": {"gelu"},
+    "pos_type": {"learned", "rope"},
+    "norm_type": {"layernorm", "rmsnorm"},
+    "mlp_type": {"gelu", "swiglu"},
 }
+
+# SwiGLU hidden size is rounded to a multiple of this (GPU-friendly shapes).
+SWIGLU_MULTIPLE_OF = 32
 
 
 @dataclass
@@ -33,6 +40,8 @@ class GPTConfig:
     pos_type: str = "learned"
     norm_type: str = "layernorm"
     mlp_type: str = "gelu"
+    mlp_hidden: int | None = None   # None -> 4C for gelu, ~8C/3 for swiglu (same params as gelu)
+    rope_theta: float = 10000.0     # RoPE base; only used when pos_type == "rope"
 
     def __post_init__(self) -> None:
         if self.vocab_size <= 0 or self.block_size <= 0:
@@ -44,11 +53,43 @@ class GPTConfig:
         for key, allowed in _IMPLEMENTED.items():
             value = getattr(self, key)
             if value not in allowed:
-                raise NotImplementedError(f"{key}={value!r} is reserved for week-4 ablations, not implemented yet")
+                raise NotImplementedError(f"{key}={value!r} is not implemented. Allowed: {sorted(allowed)}")
+        if self.pos_type == "rope" and self.head_dim % 2 != 0:
+            raise ValueError(f"RoPE rotates pairs of dims, head_dim={self.head_dim} must be even")
+        if self.mlp_hidden is not None and self.mlp_hidden <= 0:
+            raise ValueError("mlp_hidden must be positive")
 
     @property
     def head_dim(self) -> int:
         return self.n_embd // self.n_head
+
+    @property
+    def ffn_hidden(self) -> int:
+        """Hidden width of the MLP.
+
+        gelu:   4C (GPT-2).
+        swiglu: has THREE matrices (gate, up, down) instead of two, so to keep the parameter count
+                equal to the GELU MLP (2 * C * 4C = 8C^2) we need 3 * C * h = 8C^2 -> h = 8C/3 = (2/3) * 4C,
+                rounded to a multiple of SWIGLU_MULTIPLE_OF (LLaMA does the same, with 256).
+        """
+        if self.mlp_hidden is not None:
+            return self.mlp_hidden
+        if self.mlp_type == "swiglu":
+            m = SWIGLU_MULTIPLE_OF
+            return max(m, int(round(8 * self.n_embd / 3 / m)) * m)
+        return 4 * self.n_embd
+
+    @property
+    def arch_tag(self) -> str:
+        """Short name of the architecture variant, e.g. 'base' or 'rope+rmsnorm+swiglu'."""
+        parts = []
+        if self.pos_type != "learned":
+            parts.append(self.pos_type)
+        if self.norm_type != "layernorm":
+            parts.append(self.norm_type)
+        if self.mlp_type != "gelu":
+            parts.append(self.mlp_type)
+        return "+".join(parts) if parts else "base"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -98,18 +139,26 @@ def estimate_params(cfg: GPTConfig) -> dict[str, int]:
       * total         = every unique trainable tensor (a tied lm_head is counted once)
       * non_embedding = total - token embedding - position embedding
                         (- lm_head as well when it is NOT tied, since it is the unembedding)
+    RoPE has no parameters (cos/sin are fixed buffers), so pos_emb = 0 for pos_type="rope".
     Used by tests to cross-check `GPT.count_params`.
     """
     C, V, T, L = cfg.n_embd, cfg.vocab_size, cfg.block_size, cfg.n_layer
+    h = cfg.ffn_hidden
     b = 1 if cfg.bias else 0
 
-    norm = C + b * C                       # LayerNorm weight (+ bias)
+    if cfg.norm_type == "rmsnorm":
+        norm = C                           # RMSNorm: gain only, never a bias
+    else:
+        norm = C + b * C                   # LayerNorm weight (+ bias)
     attn = (C * 3 * C + b * 3 * C) + (C * C + b * C)        # qkv projection + output projection
-    mlp = (C * 4 * C + b * 4 * C) + (4 * C * C + b * C)     # expand to 4C + project back
+    if cfg.mlp_type == "swiglu":
+        mlp = 2 * (C * h + b * h) + (h * C + b * C)         # gate + up (C -> h), down (h -> C)
+    else:
+        mlp = (C * h + b * h) + (h * C + b * C)             # expand to h=4C + project back
     per_block = 2 * norm + attn + mlp
 
     tok_emb = V * C
-    pos_emb = T * C
+    pos_emb = T * C if cfg.pos_type == "learned" else 0
     lm_head = 0 if cfg.tie_weights else V * C
 
     non_embedding = L * per_block + norm   # + final norm
