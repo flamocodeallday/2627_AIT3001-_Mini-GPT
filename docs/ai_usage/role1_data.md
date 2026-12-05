@@ -103,3 +103,21 @@
 - **Kiểm chứng & nắm bắt kiến thức:**
   - Chạy `pytest -v` toàn bộ repo: **38 passed in 9.24s** (30 test dữ liệu cũ + 8 test mới trong `tests/test_sampling_metrics.py`).
   - Biên dịch `report/final/main.tex` bằng `xelatex` + `bibtex` ra `main.pdf` (7 trang, 0 lỗi, 0 `Overfull \hbox`, 0 `Missing character`, `warning$ -- 0` ở BibTeX).
+
+### Nhiệm vụ N3 (Phần 1): Chốt thiết kế Data Scaling `scale_7m` & Bộ lệnh chạy Colab Pro (`04/12/2026`)
+- **Công cụ:** Trợ lý AI lập trình (Antigravity).
+- **AI viết / AI hỗ trợ:** Cập nhật `docs/data_scaling_plan.md` sang preset chính thức `scale_7m` ($D = 147{,}587{,}072$ token, đối chiếu kết quả `100%` của TV3 và khung lý thuyết ngưỡng ~4 epoch của Muennighoff et al., 2023), đồng thời tổng hợp bộ lệnh chuẩn chạy huấn luyện Data Scaling (`src.train.train --compile`), đánh giá trên `val` (`scripts.run_eval_all` lưu tách thư mục tránh ghi đè bảng chính) và sinh/đo Sampling GPT chính (`scripts.generate` + `scripts.eval_sampling`) trên Colab Pro.
+- **Sinh viên tự làm:** Chốt lựa chọn cấu hình `scale_7m`, đường dẫn Google Drive/Colab, tiêu chí cập nhật giả thuyết H1/H2 và trực tiếp kiểm soát thực thi các phiên GPU trên Colab Pro.
+- **Kiểm chứng:** Đối chiếu chính xác thông số `scale_7m` từ `configs/gpt/scaling.yaml` và `results/train_scaling_scale_7m_v1_bpe8192.json`, xác minh toàn bộ tham số CLI với mã nguồn `src/train/train.py`, `scripts/run_eval_all.py`, `scripts/generate.py`, `scripts/eval_sampling.py` và chạy `pytest` xác nhận không ảnh hưởng test suite.
+
+### Nhiệm vụ N3 (Phần 2): Vẽ đồ thị Data Scaling, hoàn thiện mục Analysis & biên dịch báo cáo (`05/12/2026`)
+- **Công cụ:** Trợ lý AI lập trình (Antigravity).
+- **AI viết / AI hỗ trợ:** Viết `scripts/plot_data_scaling.py` tổng hợp số liệu `val_loss`/`PPL`/`BPC` từ 4 mốc Data Scaling (`scale_7m`) và dựng đồ thị vector PDF (`report/final/figures/data_scaling_scale7m.pdf`), bổ sung trích dẫn `muennighoff-etal-2023-scaling` vào `report/final/references.bib`, đồng thời điền bảng/biểu đồ/phân tích cho 2 mục Data Scaling (`sec:analysis-data-scaling`) và Sampling (`sec:analysis-sampling`) trong `report/final/sections/05_analysis.tex`.
+- **Sinh viên tự làm:** Trực tiếp chạy toàn bộ thực nghiệm Data Scaling (`frac0.50`, `frac0.25`, `frac0.10`) và Sampling GPT chính (`greedy`, `temperature`, `top_k`, `top_p`) trên GPU NVIDIA L4 Colab Pro, đồng bộ kết quả từ Drive về `results/` và kiểm duyệt nội dung báo cáo.
+- **Kiểm chứng:** Kiểm tra trực quan đồ thị `data_scaling_scale7m.pdf` và các trang mục Analysis trong `report/final/main.pdf`, biên dịch `xelatex` + `bibtex` đạt `0` lỗi/cảnh báo (`Overfull \hbox`, `Missing character`, BibTeX warnings) và chạy `pytest` xác nhận toàn bộ test phần dữ liệu/sampling đều pass.
+
+### Nhiệm vụ N4: Phân tích lỗi gắn với dữ liệu & cập nhật Mục 5.5 (`05/12/2026`)
+- **Công cụ:** Trợ lý AI lập trình (Antigravity).
+- **AI viết / AI hỗ trợ:** Xây dựng `scripts/analyze_data_errors.py` (phân loại token theo 6 nhóm gồm tên riêng viết hoa giữa câu, số/mốc thời gian, mảnh subword nối tiếp, từ thường, dấu câu, EOS; đếm hạng tần suất trên toàn bộ `train.bin` qua `np.bincount` và trích Top-15 token mất mát cao nhất), viết `tests/test_data_error_analysis.py` (3 test), tổng hợp phân tích định lượng kết hợp khảo sát mẫu sinh (`results/samples/gpt_main_{greedy,top_p}.jsonl`) để điền phần TV1 trong Mục `5.5` (`report/final/sections/05_analysis.tex`).
+- **Sinh viên tự làm:** Chạy đánh giá phân tích lỗi trên Colab (GPU T4) với `gpt_main_30m_last.pt` và `v1_bpe8192/{train,val}.bin`, đồng bộ `results/data_error_analysis_v1_bpe8192_val.{json,md}` về repo và kiểm duyệt số liệu, ví dụ minh họa trong báo cáo.
+- **Kiểm chứng:** Đối chiếu NLL/PPL tổng (`2.8354` / `17.04` trên `200 × 512 = 102,400` token) khớp 4 chữ số thập phân với `results/error_analysis_v1_bpe8192_val.json` của TV3; chạy 9 file unit test của TV1 (`41 passed`) và biên dịch `report/final/main.pdf` bằng `xelatex` + `bibtex` đạt `0` lỗi/cảnh báo.
