@@ -59,7 +59,7 @@
    - Giải thích được **tại sao LSTM chậm hơn GPT ~10×**: phải duyệt tuần tự `for t in range(512)` trong Python, còn GPT tính song song toàn bộ 512 vị trí qua phép nhân ma trận.
 3. **Đo lường chuẩn & Công bằng (`evaluate_model`):**
    - Chia đoạn không chồng lấn `ctx = 512`, reset ngữ cảnh đầu mỗi đoạn cho cả LSTM và GPT; tính `reduction="sum"` để không sai số ở phần đuôi `< ctx`.
-   - $\text{PPL} = \exp(\text{total\_nll} / \text{num\_tokens})$ (so cùng tokenizer); $\text{BPC} = \text{total\_nll} / (\text{n\_chars} \cdot \ln 2)$ (so chéo tokenizer).
+   - $\text{PPL} = \exp(\text{NLL} / N_{\text{tok}})$ (so cùng tokenizer); $\text{BPC} = \text{NLL} / (N_{\text{char}} \cdot \ln 2)$ (so chéo tokenizer).
    - So sánh quy mô theo **`non_embedding_params`** (Kaplan et al., 2020: loại bỏ token + position embedding), lý giải được vì sao `lstm_l3_h1024` có `total_params` lớn hơn `gpt_main_30m` (~33.6M vs ~29.6M) dù `non_embedding_params` bằng nhau (~25.18M).
 4. **Scaling Laws & Phân tích lỗi:**
    - Luật ngân sách $D = 20 \times N_{\text{non-emb}}$, cosine decay về `min_lr` đúng cuối từng run (`last.pt`). Đường log-log 5 điểm cho $\alpha_N = 0.2255$.
