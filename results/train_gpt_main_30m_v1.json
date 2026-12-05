@@ -1,0 +1,84 @@
+{
+  "run_id": "gpt_main_30m_v1",
+  "git": {
+    "commit": "2eb1473",
+    "dirty": false
+  },
+  "config_file": "configs/gpt/main_30m.yaml",
+  "config": {
+    "model": {
+      "preset": "main_30m",
+      "block_size": 512,
+      "dropout": 0.0
+    },
+    "data": {
+      "dir": "/content/data/v1_bpe8192"
+    },
+    "train": {
+      "batch_size": 32,
+      "grad_accum_steps": 4,
+      "tokens_per_param": 20,
+      "max_lr": 0.0006,
+      "min_lr": 6e-05,
+      "warmup_frac": 0.03,
+      "weight_decay": 0.1,
+      "betas": [
+        0.9,
+        0.95
+      ],
+      "grad_clip": 1.0,
+      "seed": 42
+    },
+    "eval": {
+      "interval": 250,
+      "iters": 40,
+      "batch_size": 32
+    },
+    "log": {
+      "interval": 20,
+      "ckpt_interval": 250,
+      "milestone_tokens": [
+        49152000
+      ],
+      "sample_prompt": "Việt Nam là"
+    }
+  },
+  "model_config": {
+    "vocab_size": 8192,
+    "block_size": 512,
+    "n_layer": 8,
+    "n_head": 8,
+    "n_embd": 512,
+    "dropout": 0.0,
+    "bias": false,
+    "tie_weights": true,
+    "pos_type": "learned",
+    "norm_type": "layernorm",
+    "mlp_type": "gelu"
+  },
+  "params": {
+    "total": 29630976,
+    "non_embedding": 25174528
+  },
+  "budget": {
+    "tokens_per_step": 65536,
+    "total_steps": 7683,
+    "warmup_steps": 230,
+    "total_tokens": 503513088,
+    "non_embedding_params": 25174528
+  },
+  "tokens_per_param": 20.000894872785697,
+  "epochs": 1.9073174413108014,
+  "data_version": "v1_bpe8192",
+  "tokenizer_hash": "951cb42b935d6a837c568a57610749a6ce1be4ce6c0d323c77ee697ae4957f68",
+  "device": "cuda",
+  "gpu": "NVIDIA L4",
+  "precision": "bf16",
+  "torch": "2.14.1+cu130",
+  "final_val_loss": 2.834733724594116,
+  "best_val_loss": 2.834733724594116,
+  "train_time_sec": 10722.1,
+  "checkpoint_best": "/content/drive/MyDrive/minigpt/runs_gpt/checkpoints/gpt_main_30m_v1/best.pt",
+  "finished_at": "2026-12-01T11:53:37",
+  "note": "val loss = mean over fixed random val batches (training monitor). Official PPL/BPC come from member 3's harness."
+}

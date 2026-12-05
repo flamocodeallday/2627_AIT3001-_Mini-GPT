@@ -1,0 +1,16 @@
+\section{Khó khăn và Kế hoạch các tuần còn lại}
+\label{sec:plan}
+
+\subsection{Khó khăn đã gặp và Cách xử lý}
+\begin{itemize}
+    \item \textbf{Tốc độ BPE bằng Python thuần:} Việc chạy thẳng BPE trên chuỗi văn bản hàng chục MiB gây chậm đáng kể. Nhóm giải quyết bằng pre-tokenization kết hợp đếm tần suất cụm duy nhất, chỉ mục đảo kết hợp max-heap khi train ($\approx 27\text{s}$ trên $40\text{ MiB}$) và \textit{memoization cache} + \texttt{ProcessPoolExecutor} khi đóng gói toàn bộ $264\text{M}$ token \texttt{train}.
+    \item \textbf{Bài viết sinh tự động dạng khung trên Wikipedia:} Kiểm định near-duplicate phát hiện $\approx 0{,}4\%$ bài ở \texttt{val}/\texttt{test} có cấu trúc tương đồng cao với các bài bot ở \texttt{train} (quận Hoa Kỳ, đô thị Tây Ban Nha, loài thực vật). Nhóm giữ nguyên tập dữ liệu đã đóng băng và ghi nhận vào mục giới hạn dữ liệu để phân tích ở báo cáo cuối.
+    \item \textbf{Khó khăn về huấn luyện và tài nguyên GPU:} \textit{[Thành viên 2 và Thành viên 3 bổ sung thêm vướng mắc về ổn định loss, độ trễ \texttt{memmap} hoặc quản lý phiên Colab Pro nếu có.]}
+\end{itemize}
+
+\subsection{Kế hoạch Tuần 4--6}
+\begin{enumerate}
+    \item \textbf{Tuần 4 (Thí nghiệm có kiểm soát):} TV3 chạy \textit{model scaling} trên 4--5 cỡ mô hình theo luật $D = 20 \times N_{\text{non-emb}}$; TV1/TV2 phối hợp chạy \textit{data scaling} trên 4 tập con lồng nhau ($10\%, 25\%, 50\%, 100\%$) tại cùng một cấu hình trung bình để khảo sát tác động của lặp epoch; thực hiện ablation kiến trúc và kích thước từ vựng (so bằng BPC trên \texttt{v1\_bpe4096}, \texttt{v1\_bpe8192}, \texttt{v1\_bpe16384}).
+    \item \textbf{Tuần 5 (Mở rộng và Phân tích lỗi):} So sánh các chiến lược sinh văn bản (greedy, temperature, top-$k$, top-$p$), phân tích lỗi so sánh 3 mô hình theo nhóm token (tên riêng, số, thực thể hiếm), trực quan hóa attention và hoàn thiện bản nháp báo cáo cuối.
+    \item \textbf{Tuần 6 (Hoàn thiện):} Đóng gói demo, script tái tạo toàn bộ bảng kết quả, hoàn thiện báo cáo ACL 8 trang, slide thuyết trình và luyện vấn đáp.
+\end{enumerate}

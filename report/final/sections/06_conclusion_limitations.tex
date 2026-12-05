@@ -1,0 +1,34 @@
+\section{Kết luận (Conclusion)}
+\label{sec:conclusion}
+Nhóm đã thiết kế, tự cài đặt từ đầu và kiểm chứng toàn bộ quy trình xây dựng Mini-GPT tiếng Việt trên ngữ liệu Wikipedia tiếng Việt (\texttt{v1\_bpe8192}, $263{,}99\text{M}$ token \texttt{train}, bộ tách từ \texttt{CustomBPE} giữ liền dấu tiếng Việt, $0$ trùng lặp chính xác giữa các tập). Trên cùng cửa sổ ngữ cảnh \texttt{ctx = 512}, nhóm thiết lập khung đối chứng công bằng giữa $n$-gram, LSTM tự viết cell và Mini-GPT $8$ tầng $\times 512$, kết hợp phân tích \textit{model scaling}, \textit{data scaling} và các chiến lược lấy mẫu văn bản. \textit{[Cả nhóm bổ sung $2$--$3$ câu tóm tắt các con số kết quả cuối cùng sau khi hoàn tất Tuần 5.]}
+
+\section*{Giới hạn (Limitations)}
+\label{sec:limitations}
+Nghiên cứu hiện còn một số giới hạn cần lưu ý khi diễn giải kết quả:
+\begin{itemize}
+    \item \textbf{Giới hạn miền ngữ liệu và văn phong:} Tập huấn luyện chỉ trích từ Wikipedia tiếng Việt, mang tính văn phong bách khoa, ít đối thoại hội thoại, văn học hoặc ngôn ngữ đời thường.
+    \item \textbf{Tồn dư bài viết sinh tự động dạng khung:} Kiểm định gần trùng ghi nhận khoảng $0{,}4\%$ bài trong \texttt{val}/\texttt{test} là bài Wikipedia sinh tự động theo mẫu cố định (quận Hoa Kỳ, đô thị Tây Ban Nha, loài thực vật), có thể tạo độ tương đồng cấu trúc cục bộ với tập \texttt{train}.
+    \item \textbf{Phạm vi huấn luyện bộ tách từ:} \texttt{CustomBPE} được huấn luyện trên lát cắt $40\text{ MiB}$ ngẫu nhiên từ \texttt{train} để tối ưu thời gian chạy Python thuần ($\approx 27\text{s}$) thay vì duyệt toàn bộ $907\text{ MB}$ văn bản sạch, tuy kiểm định trên \texttt{train.bin} cho thấy chỉ còn duy nhất $1/7{,}935$ token ghép không xuất hiện.
+    \item \textbf{Ràng buộc tài nguyên tính toán và đánh giá:} \textit{[TV2/TV3 bổ sung giới hạn về ngân sách Colab Pro không đủ chạy đa hạt giống (multi-seed) hoặc mở rộng trên $30\text{M}$ tham số, cũng như hạn chế của Perplexity/\texttt{distinct-$n$} khi chưa có đánh giá tính đúng đắn sự kiện bởi người chấm.]}
+\end{itemize}
+
+\section*{Đóng góp của thành viên}
+\label{sec:contributions}
+Đề tài được thực hiện bởi ba thành viên với sự phân chia trách nhiệm và tỷ lệ đóng góp dự kiến trình bày ở Bảng~\ref{tab:contributions}.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{2.3cm}p{3.85cm}r@{}}
+\toprule
+\textbf{Thành viên} & \textbf{Hạng mục phụ trách} & \textbf{Tỷ lệ} \\
+\midrule
+Phạm Quang Minh (24022410) & Nhóm trưởng; cài đặt \& huấn luyện Mini-GPT, ablation kiến trúc, \texttt{generate} & \textit{[TBD\%]} \\
+Trần Đức Quang (24022435) & Giao thức đánh giá, baseline $n$-gram \& LSTM tự viết cell, \textit{model scaling}, phân tích lỗi & \textit{[TBD\%]} \\
+Lê Tiến Thành (24022453) & Pipeline dữ liệu, \texttt{CustomBPE}, kiểm định leakage, tập con \textit{data scaling}, đo sampling, mục Data/Related Work & \textit{[TBD\%]} \\
+\bottomrule
+\end{tabular}
+\caption{Phân công trách nhiệm và tỷ lệ đóng góp của từng thành viên (\textit{chốt tỷ lệ cuối ở Tuần 6}).}
+\label{tab:contributions}
+\end{table}

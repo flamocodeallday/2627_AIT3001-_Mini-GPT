@@ -90,3 +90,27 @@ Các lỗi code đã gặp và rút kinh nghiệm:
 - **Smoke test:** `python -m scripts.smoke_test` in `SMOKE TEST PASSED` (train, checkpoint, load lại, eval, sinh văn bản).
 - **`tiny_debug`** (v0_byte, CPU, 200 step): loss giảm từ 5,58 xuống 1,91; val 1,958; lịch LR đúng thiết kế.
 - **Ghép với TV3:** kiểm tra `GPTAdapter` sẽ được thực hiện trong smoke test sau khi ghép nhánh `feat/tv3-eval`.
+
+## 6. N2 (2/12/2026): ablation LLaMA-style và `scripts/generate.py`
+
+**Phân công.** Todd tự đọc và nắm lý thuyết RoPE, RMSNorm, SwiGLU (RoFormer, Zhang & Sennrich 2019, Shazeer 2020, LLaMA mục 2.2). Phần code do AI (Claude) viết theo đặc tả của kế hoạch mục 7, Todd đọc lại và chạy kiểm tra:
+
+| File | Nội dung |
+|---|---|
+| `src/model/config.py` | Mở cờ `pos_type ∈ {learned, rope}`, `norm_type ∈ {layernorm, rmsnorm}`, `mlp_type ∈ {gelu, swiglu}`; thêm `mlp_hidden`, `rope_theta`, `ffn_hidden`, `arch_tag`; `estimate_params` tính cho mọi tổ hợp. Mặc định giữ nguyên model cũ, checkpoint cũ load được |
+| `src/model/gpt.py` | `RMSNorm`, `RotaryEmbedding` + `apply_rotary` (xoay cặp chiều chẵn/lẻ, chỉ q và k), `SwiGLUMLP`, `make_norm`, `make_mlp`; GPT bỏ `pos_emb` khi dùng RoPE |
+| `src/train/train.py` | Đọc cờ kiến trúc từ mục `model:` của yaml; `run_id` có thêm tag kiến trúc |
+| `configs/gpt/ablation_{rope,llama}.yaml` | 2 biến thể ở `scale_7m`, ngân sách cố định 147.587.072 token (= baseline) |
+| `scripts/generate.py` | Sinh văn bản từ checkpoint: nhiều prompt, file prompt, greedy/temperature/top-k/top-p, nhiều mẫu, seed, xuất JSONL |
+| `tests/test_llama_ablation.py`, `tests/test_generate_script.py` | Test mới; `tests/test_gpt.py` đổi ví dụ giá trị cấm từ `rope` sang `alibi` |
+
+**Các lựa chọn cần giải thích được khi vấn đáp:**
+- **SwiGLU hidden = 8C/3, làm tròn tới bội 32.** SwiGLU có 3 ma trận thay vì 2. Muốn giữ số tham số MLP bằng GELU (8C²) thì 3Ch = 8C², suy ra h = 8C/3. Ở `scale_7m` (C = 320): h = 864, non-emb 7,44M so với 7,38M (+0,8%).
+- **Cố định D theo token, không theo `tokens_per_param`,** để chênh 0,8% tham số không làm lệch ngân sách giữa các biến thể.
+- **RoPE không có tham số:** cos/sin là buffer `persistent=False`, không lưu vào checkpoint. Vì vậy số non-emb của biến thể RoPE bằng đúng baseline, còn tổng tham số giảm đúng `block_size × C` (bảng `pos_emb`).
+- **RoPE chỉ xoay q và k:** tích vô hướng ⟨R_m q, R_n k⟩ chỉ phụ thuộc m − n, nên attention thấy vị trí tương đối. v không cần xoay vì không tham gia tính điểm.
+- **RMSNorm** không trừ trung bình và không có bias, chỉ có gain; tính trong float32 rồi cast lại để ổn định khi chạy bf16.
+- **Tên `fc_out` cho down projection của SwiGLU** để scaled init GPT-2 (`std = 0.02/√(2L)`) vẫn áp dụng.
+
+**Kiểm chứng.** `pytest -q` toàn repo: 136 pass, 4 skip (skip có sẵn từ trước). Test mới kiểm: `count_params` khớp công thức cho 5 biến thể × 4 tổ hợp tie/bias; RMSNorm khớp công thức và `torch.nn.RMSNorm`; RoPE là phép quay (giữ chuẩn, đồng nhất ở vị trí 0) và tích q·k chỉ phụ thuộc vị trí tương đối; model vẫn nhân quả; loss ban đầu ≈ ln V; overfit 1 batch; generate với prompt dài hơn `block_size`; checkpoint cũ (trước khi thêm cờ) vẫn load. Smoke train `tiny_debug` + RoPE/RMSNorm/SwiGLU trên CPU 60 step: loss 9,04 (≈ ln 8192) xuống 7,27.
+

@@ -1,0 +1,25 @@
+\section{Giới thiệu (Introduction)}
+\label{sec:intro}
+
+Các mô hình ngôn ngữ tự hồi quy dựa trên kiến trúc Transformer decoder đã tạo nên bước nhảy vọt trong xử lý ngôn ngữ tự nhiên nhờ khả năng học biểu diễn ngữ cảnh dài và sinh văn bản mạch lạc từ dữ liệu không nhãn \citep{vaswani-etal-2017-attention,radford-etal-2019-language}. Tuy nhiên, các hệ thống thương mại quy mô hàng chục tỷ tham số thường hoạt động như ``hộp đen'', đòi hỏi hạ tầng tính toán lớn và ít mang lại cái nhìn trực tiếp về mối liên hệ giữa thuật toán tách từ, kiến trúc mạng và động lực học huấn luyện. Trong bối cảnh nghiên cứu và giảng dạy, việc tự xây dựng từ đầu một mô hình ngôn ngữ cỡ nhỏ kiểu GPT (\textit{mini-GPT}) cho tiếng Việt giúp kiểm soát trọn vẹn chuỗi xử lý từ dữ liệu thô đến quá trình sinh văn bản, đồng thời làm rõ ngưỡng kích thước mô hình và lượng dữ liệu tối thiểu để ngôn ngữ sinh ra đạt tính tự nhiên \citep{eldan-li-2023-tinystories}. Hơn nữa, tiếng Việt có đặc thù phân tách âm tiết bằng khoảng trắng và hệ thống dấu thanh Unicode dễ lẫn hai chuẩn dựng sẵn (NFC) và tổ hợp (NFD), đặt ra yêu cầu riêng đối với bước chuẩn hóa ngữ liệu và tách từ subword so với tiếng Anh.
+
+\paragraph{Phát biểu bài toán.}
+Đề tài tập trung vào bài toán mô hình hóa ngôn ngữ nhân quả (\textit{causal language modeling}) một chiều trên văn bản tiếng Việt từ ngữ liệu Wikipedia tiếng Việt \citep{wikimedia-wikipedia-2023}:
+\begin{itemize}
+    \item \textbf{Đầu vào lúc huấn luyện:} Ngữ liệu văn bản tiếng Việt đã làm sạch và đóng gói thành chuỗi chỉ số token $x = (x_1, \dots, x_N) \in \{0, \dots, V-1\}^N$, được cắt thành các đoạn ngữ cảnh cố định độ dài $T = 512$ token.
+    \item \textbf{Hàm mục tiêu:} Tìm tham số $\theta$ cực tiểu hóa hàm mất mát cross-entropy trung bình (Negative Log-Likelihood):
+    \begin{equation}
+        \mathcal{L}(\theta) = -\frac{1}{M}\sum_{t} \log P_\theta(x_{t+1} \mid x_{\le t}).
+    \end{equation}
+    \item \textbf{Đầu vào và đầu ra lúc suy luận:} Nhận một đoạn văn bản mở đầu (\textit{prompt}) $x_{1:k}$, mô hình tính phân phối xác suất token kế tiếp $P_\theta(\cdot \mid x_{\le t})$ tại mỗi bước $t \ge k$ và sinh tiếp chuỗi văn bản tiếng Việt theo các chiến lược giải mã (greedy, temperature, top-$k$, top-$p$).
+    \item \textbf{Thước đo đánh giá:} Chỉ số chính là \textbf{Perplexity} theo token trên cùng bộ kiểm thử đóng băng và cùng tokenizer; chỉ số phụ là \textbf{Bits-Per-Character (BPC)} chuẩn hóa theo tổng số ký tự sạch để so sánh công bằng giữa các tokenizer khác cỡ từ vựng, kết hợp \texttt{distinct-$n$} và tỷ lệ lặp $n$-gram cho đánh giá chất lượng sinh.
+\end{itemize}
+
+\paragraph{Đóng góp chính.}
+Thực hiện trên ngân sách phần cứng thực tế (Google Colab Pro), nhóm đóng góp bốn nội dung trọng tâm:
+\begin{enumerate}
+    \item \textbf{Pipeline dữ liệu streaming và bộ tách từ \texttt{CustomBPE} tự cài đặt:} Xây dựng quy trình chuẩn hóa NFC, lọc chất lượng, khử trùng lặp SHA-256 trước khi chia tập ($98/1/1$) cho ra $308{,}956$ bài sạch ($263{,}99\text{M}$ token \texttt{train}), phát hành kèm kiểm định không rò rỉ dữ liệu (\textit{0 exact leakage}) và $3$ tập con lồng nhau cho \textit{data scaling}.
+    \item \textbf{Tự cài đặt trọn vẹn Mini-GPT và các mô hình cơ sở:} Tự viết kiến trúc GPT decoder ($8$ tầng $\times 512$, $\approx 29{,}6\text{M}$ tham số, \textit{weight tying}), vòng huấn luyện \texttt{memmap}, mô hình $n$-gram có làm mịn và mạng LSTM tự viết cell trên cùng giao thức đánh giá \texttt{ctx = 512}.
+    \item \textbf{Khảo sát có kiểm soát hai trục Scaling và Ablation:} Thực nghiệm song song \textit{model scaling} và \textit{data scaling} ($10\% \to 100\%$ dữ liệu) tuân theo luật ngân sách $D = 20 \times N_{\text{non-emb}}$ \citep{kaplan-etal-2020-scaling,hoffmann-etal-2022-chinchilla}, kèm ablation cỡ từ vựng ($4{,}096 / 8{,}192 / 16{,}384$) theo BPC và ablation các thành phần kiến trúc hiện đại (RoPE, RMSNorm, SwiGLU).
+    \item \textbf{Đánh giá định lượng--định tính chiến lược sinh văn bản:} Đo độ đa dạng và thoái hóa lặp của các thuật toán lấy mẫu trên bộ $20$ \textit{prompt} tiếng Việt đa lĩnh vực, kết hợp phân tích lỗi theo nhóm thực thể tên riêng, số liệu và từ hiếm.
+\end{enumerate}

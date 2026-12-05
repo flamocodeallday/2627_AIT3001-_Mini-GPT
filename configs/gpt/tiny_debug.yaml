@@ -24,4 +24,5 @@ eval:
 log:
   interval: 10
   ckpt_interval: 100
+  milestone_tokens: [204800]   # test only: 100 steps x 2,048 tokens -> ckpt_tok204800.pt
   sample_prompt: "Việt Nam là"

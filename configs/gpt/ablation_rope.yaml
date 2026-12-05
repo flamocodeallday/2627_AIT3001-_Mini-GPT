@@ -1,0 +1,35 @@
+# Ablation, variant 1 (plan section 7): learned position embedding -> RoPE. Everything else = baseline.
+#   python -m src.train.train --config configs/gpt/ablation_rope.yaml
+# Baseline = the scale_7m point of the scaling ladder (configs/gpt/scaling.yaml --preset scale_7m),
+# so the three runs share data, tokenizer, ctx 512, batch, LR schedule and seed.
+# Budget is FIXED in tokens (not tokens_per_param): RoPE has no parameters, but variant 2 (SwiGLU) has
+# ~0.8% more non-emb params, and we want D identical across the ablation.
+#   tokens = 2,252 steps x 65,536 = 147,587,072  (= what scale_7m gets from D = 20 x 7,376,960)
+model:
+  preset: scale_7m
+  block_size: 512
+  dropout: 0.0
+  pos_type: rope          # learned | rope
+  norm_type: layernorm    # layernorm | rmsnorm
+  mlp_type: gelu          # gelu | swiglu
+data:
+  dir: data/processed/v1_bpe8192
+train:
+  batch_size: 32
+  grad_accum_steps: 4
+  tokens: 147587072
+  max_lr: 6.0e-4
+  min_lr: 6.0e-5
+  warmup_frac: 0.03
+  weight_decay: 0.1
+  betas: [0.9, 0.95]
+  grad_clip: 1.0
+  seed: 42
+eval:
+  interval: 250
+  iters: 40
+  batch_size: 32
+log:
+  interval: 20
+  ckpt_interval: 250
+  sample_prompt: "Việt Nam là"

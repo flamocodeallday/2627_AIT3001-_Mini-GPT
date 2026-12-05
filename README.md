@@ -121,8 +121,62 @@ class MemmapTextDataset(Dataset):
 
 | Phiên bản | Tokenizer | `vocab_size` | `eos_id` | Số token (`train` / `val` / `test`) | `tokenizer_hash` (SHA-256) | Link tải |
 |---|---|---:|---:|---|---|---|
-| `v0_byte` | `byte_level` | 257 | 256 | Lát cắt ~10 / 1 / 1 MiB | *(cập nhật từ `meta.json`)* | `[https://drive.google.com/drive/folders/1rGPjZXgi_NKcFNYaWkh2PLC1CqsP7Phn?usp=drive_link]` |
-| `v1_bpe8192` | `custom_regex_bpe` | 8192 | 256 | `263,990,187` / `2,775,101` / `2,777,879` | `951cb42b935d6a837c568a57610749a6ce1be4ce6c0d323c77ee697ae4957f68` | `[https://drive.google.com/drive/folders/1uR8okWCh4y1EnIcqfWxdLkEtsV6sTXgm?usp=drive_link]` |
+| `v0_byte` | `byte_level` | 257 | 256 | Lát cắt ~10 / 1 / 1 MiB | *(khớp `meta.json` khi tải)* | [Google Drive `v0_byte`](https://drive.google.com/drive/folders/1rGPjZXgi_NKcFNYaWkh2PLC1CqsP7Phn?hl=vi) |
+| `v1_bpe8192` | `custom_regex_bpe` | 8192 | 256 | `263,990,187` / `2,775,101` / `2,777,879` | `951cb42b935d6a837c568a57610749a6ce1be4ce6c0d323c77ee697ae4957f68` | [Google Drive `v1_bpe8192`](https://drive.google.com/drive/folders/1uR8okWCh4y1EnIcqfWxdLkEtsV6sTXgm?hl=vi) |
+
+### Tải dữ liệu & Kiểm tra hash (Thành viên 2 & 3)
+
+- **Tải `v1_bpe8192` từ Google Drive và tự động kiểm tra SHA-256 + hợp đồng `.bin` / `meta.json`:**
+  ```bash
+  python -m scripts.download_data --version v1_bpe8192 --output-dir data/processed/v1_bpe8192
+  ```
+- **Tải `v0_byte` (bản debug):**
+  ```bash
+  python -m scripts.download_data --version v0_byte --output-dir data/processed/v0_byte
+  ```
+- **Chỉ kiểm tra tính toàn vẹn nếu đã copy/tải sẵn thư mục về máy (hoặc mount Google Drive trên Colab):**
+  ```bash
+  python -m scripts.download_data --version v1_bpe8192 --output-dir data/processed/v1_bpe8192 --verify-only
+  ```
+- **Kiểm tra leakage (exact + near-duplicate mẫu), dead token và `chars/token` từng split (`v1_bpe8192`):**
+  ```bash
+  python -m scripts.check_quality \
+    --config configs/data.yaml \
+    --interim-dir /content/drive/MyDrive/minigpt_data/interim/cleaned_splits \
+    --processed-dir /content/drive/MyDrive/minigpt_data/processed/v1_bpe8192 \
+    --out-json /content/drive/MyDrive/minigpt_data/processed/v1_bpe8192/quality_audit.json
+  ```
+
+### Tạo các tập con Data Scaling lồng nhau (`10%`, `25%`, `50%` từ `v1_bpe8192`)
+```bash
+python -m scripts.build_scaling_subsets \
+  --config configs/data.yaml \
+  --base-dir /content/drive/MyDrive/minigpt_data/processed/v1_bpe8192 \
+  --interim-dir /content/drive/MyDrive/minigpt_data/interim/cleaned_splits \
+  --output-parent /content/drive/MyDrive/minigpt_data/processed \
+  --fractions 0.10 0.25 0.50 \
+  --seed 42
+```
+*(Tự động hoán vị cố định theo `seed`, cắt lồng nhau `10% ⊂ 25% ⊂ 50% ⊂ 100%`, dùng chung `val.bin`, `test.bin`, `tokenizer.json` của `v1_bpe8192`, và chạy verify hash/EOS. Xem thiết kế thí nghiệm chi tiết tại [docs/data_scaling_plan.md](docs/data_scaling_plan.md).)*
+
+---
+
+## Đánh giá sinh văn bản & Báo cáo LaTeX (ACL)
+
+- **Bộ prompt chuẩn (`configs/prompts.txt`):** Gồm 20 đoạn mở đầu tiếng Việt đa lĩnh vực (1 prompt/dòng, UTF-8 NFC) dùng cho `scripts/generate.py` và đánh giá định tính/định lượng chiến lược giải mã.
+- **Đo độ đa dạng (`distinct-n`) và tỷ lệ lặp $n$-gram (`scripts/eval_sampling.py`):**
+  ```bash
+  python -m scripts.eval_sampling \
+    --input results/sampling_outputs.jsonl \
+    --unit word \
+    --out-json results/sampling_metrics.json \
+    --out-csv results/sampling_metrics.csv \
+    --out-md results/sampling_metrics.md
+  ```
+  *(Hỗ trợ cả `.jsonl` lẫn `.json`, nhiều file đầu vào cùng lúc, tự tách tiền tố `prompt` nếu record chỉ có `full_text`, và tùy chọn `--unit token --tokenizer-path .../tokenizer.json`.)*
+- **Báo cáo ACL (XeLaTeX + BibTeX):**
+  - Báo cáo Milestone 4 trang: [report/milestone/](report/milestone/README.md)
+  - Báo cáo Cuối kỳ 8 trang: [report/final/](report/final/README.md) (đã viết hoàn chỉnh `Introduction`, `Related Work`, phần `Data`/`CustomBPE`/`Data Scaling` và `Limitations` dữ liệu)
 
 ---
 
@@ -146,6 +200,23 @@ python -m src.train.train --config configs/gpt/main_30m.yaml --device cuda --res
 
 - Checkpoint: `checkpoints/<run_id>/{best,last}.pt` (bị gitignore), theo hợp đồng `{state_dict, config, tokenizer_meta, step, val_loss}`. TV3 load bằng `GPTAdapter.from_checkpoint(path, model_builder=src.train.checkpoint.gpt_model_builder)`.
 - Log TensorBoard: `logs/tb/<run_id>`. Tóm tắt mỗi run (config, số tham số, số token, token/tham số, commit, phần cứng): `results/train_<run_id>.json`.
+
+**Sinh văn bản** (`scripts/generate.py`, kiểm tra hash tokenizer khớp checkpoint; mặc định thêm `<|endoftext|>` trước prompt và dừng ở `<|endoftext|>` đầu tiên):
+
+```bash
+python -m scripts.generate --ckpt checkpoints/<run_id>/last.pt --prompt "Việt Nam là"
+python -m scripts.generate --ckpt checkpoints/<run_id>/last.pt --prompts_file configs/prompts.txt --greedy --out results/samples/greedy.jsonl
+python -m scripts.generate --ckpt checkpoints/<run_id>/last.pt --prompt "Nguyễn Du" --top_k 0 --top_p 0.9 --num_samples 3 --seed 1
+```
+
+**Ablation kiến trúc** (kế hoạch mục 7, cỡ `scale_7m`, cùng D = 147.587.072 token): baseline là điểm scaling 7M, hai biến thể bật cờ trong `GPTConfig` (`pos_type`, `norm_type`, `mlp_type`; mặc định giữ nguyên model cũ):
+
+```bash
+python -m src.train.train --config configs/gpt/scaling.yaml --preset scale_7m --device cuda   # baseline (TV3 chạy trong thang scaling)
+python -m src.train.train --config configs/gpt/ablation_rope.yaml --device cuda                # RoPE
+python -m src.train.train --config configs/gpt/ablation_llama.yaml --device cuda               # RoPE + RMSNorm + SwiGLU
+pytest -q tests/test_llama_ablation.py tests/test_generate_script.py
+```
 
 ---
 

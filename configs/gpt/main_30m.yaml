@@ -29,4 +29,5 @@ eval:
 log:
   interval: 20
   ckpt_interval: 250
+  milestone_tokens: [49152000]   # = 750 steps x 65,536 tokens; same token count as lstm_l3_h1024
   sample_prompt: "Việt Nam là"

@@ -37,6 +37,10 @@ from src.train.schedule import get_lr
 # --------------------------------------------------------------------------------------
 # Todd's exercise
 # --------------------------------------------------------------------------------------
+# Optional model.* keys in the yaml that override the preset's architecture (ablation, plan section 7).
+ARCH_KEYS = ("pos_type", "norm_type", "mlp_type", "mlp_hidden", "rope_theta")
+
+
 def train_step(
     model: nn.Module,
     optimizer: torch.optim.Optimizer,
@@ -254,16 +258,21 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
             raise ValueError("Checkpoint was trained with a different tokenizer than data.dir")
     else:
         m = cfg["model"]
+        # Architecture switches for the ablation (pos_type / norm_type / mlp_type / ...), optional in yaml.
+        arch = {k: m[k] for k in ARCH_KEYS if m.get(k) is not None}
         model_cfg = make_config(
             m.get("preset", "main_30m"),
             vocab_size=int(meta["vocab_size"]),
             block_size=int(m.get("block_size", 512)),
             dropout=float(m.get("dropout", 0.0)),
+            **arch,
         )
 
     budget = compute_budget(cfg, model_cfg)
     run_id = args.run_id or (resume_ckpt["train_args"].get("run_id") if resume_ckpt else None) or (
-        f"gpt_{cfg['model'].get('preset', 'custom')}_{meta['version']}_{datetime.now():%Y%m%d-%H%M%S}"
+        f"gpt_{cfg['model'].get('preset', 'custom')}"
+        + ("" if model_cfg.arch_tag == "base" else f"_{model_cfg.arch_tag.replace('+', '-')}")
+        + f"_{meta['version']}_{datetime.now():%Y%m%d-%H%M%S}"
     )
     out_dir = Path(args.out_dir) / run_id
     autocast_ctx, scaler, precision = autocast_and_scaler(device)
@@ -313,10 +322,26 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
         save_checkpoint(
             out_dir / name, model=model, tokenizer_meta=tok_meta, step=step, val_loss=val_loss,
             optimizer=optimizer, scaler=scaler, batcher_state=train_batcher.state_dict(),
-            train_args={"run_id": run_id, "config": cfg, "budget": budget}, best_val_loss=best_val,
+            train_args={"run_id": run_id, "config": cfg, "budget": budget,
+                        "tokens_seen": step * budget["tokens_per_step"]},
+            best_val_loss=best_val,
         )
 
     total_steps = budget["total_steps"]
+
+    # Extra checkpoints at fixed token counts (config: log.milestone_tokens), e.g. 49,152,000 tokens
+    # = 750 steps x 65,536 tokens/step, to compare with lstm_l3_h1024 at the same number of training tokens.
+    milestone_steps: dict[int, int] = {}
+    for tok in lg.get("milestone_tokens", []) or []:
+        tok = int(tok)
+        if tok % budget["tokens_per_step"] != 0:
+            print(f"[milestone] skip {tok:,} tokens: not a multiple of tokens_per_step={budget['tokens_per_step']:,}")
+            continue
+        if tok // budget["tokens_per_step"] > total_steps:
+            print(f"[milestone] skip {tok:,} tokens: beyond the run budget")
+            continue
+        milestone_steps[tok // budget["tokens_per_step"]] = tok
+
     model.train()
     t0, last_val = time.time(), None
     step = start_step
@@ -349,6 +374,12 @@ def main(argv: list[str] | None = None) -> dict[str, Any]:
 
         if (step + 1) % ckpt_interval == 0:
             checkpoint("last.pt", step + 1, last_val)
+
+        if (step + 1) in milestone_steps:
+            tok = milestone_steps[step + 1]
+            name = f"ckpt_tok{tok // 1_000_000}M.pt" if tok >= 1_000_000 else f"ckpt_tok{tok}.pt"
+            checkpoint(name, step + 1, last_val)
+            print(f"  [milestone] saved {name} at step {step + 1} ({tok:,} tokens)")
 
     # final evaluation + checkpoint
     final_step = total_steps

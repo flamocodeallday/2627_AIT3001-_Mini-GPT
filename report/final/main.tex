@@ -1,0 +1,67 @@
+% !TeX program = xelatex
+% !BIB program = bibtex
+% Báo cáo Cuối kỳ — Chuẩn ACL (8 trang nội dung, không tính References, Limitations, Đóng góp thành viên, Appendix)
+\documentclass[11pt]{article}
+
+\usepackage[final]{acl}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+\setotherlanguage{english}
+
+\IfFontExistsTF{TeX Gyre Termes}{%
+    \setmainfont{TeX Gyre Termes}%
+}{%
+    \setmainfont{Times New Roman}%
+}
+\IfFontExistsTF{TeX Gyre Heros}{%
+    \setsansfont{TeX Gyre Heros}%
+}{%
+    \setsansfont{Arial}%
+}
+\IfFontExistsTF{TeX Gyre Cursor}{%
+    \setmonofont{TeX Gyre Cursor}[Scale=0.9]%
+}{%
+    \setmonofont{Consolas}[Scale=0.88]%
+}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+
+\title{Xây dựng và Khảo sát Quy luật Mở rộng cho Mô hình Ngôn ngữ nhỏ (Mini-GPT) Tiếng Việt}
+
+\author{
+  Phạm Quang Minh \\
+  MSV: 24022410 \\
+  \texttt{24022410@vnu.edu.vn}
+  \And
+  Trần Đức Quang \\
+  MSV: 24022435 \\
+  \texttt{24022435@vnu.edu.vn}
+  \And
+  Lê Tiến Thành \\
+  MSV: 24022453 \\
+  \texttt{24022453@vnu.edu.vn}
+  \AND
+  \normalfont Trường Đại học Công nghệ -- Đại học Quốc gia Hà Nội (UET--VNU)
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Báo cáo trình bày quá trình thiết kế, tự cài đặt từ đầu và đánh giá thực nghiệm mô hình ngôn ngữ tự hồi quy cỡ nhỏ kiểu GPT (Mini-GPT) cho tiếng Việt trên ngữ liệu Wikipedia tiếng Việt (\texttt{20231101.vi}). Ở tầng dữ liệu, nhóm xây dựng quy trình làm sạch dạng luồng chuẩn hóa Unicode NFC, khử trùng lặp chính xác SHA-256 trước khi chia tập ($308{,}956$ bài sạch, $263{,}99\text{M}$ token huấn luyện), cùng bộ tách từ Byte-level Regex-BPE tự cài đặt (\texttt{CustomBPE}, $V = 8{,}192$) giữ liền chữ cái và dấu tổ hợp tiếng Việt. Trên cùng cửa sổ ngữ cảnh \texttt{ctx = 512} và tập kiểm thử đóng băng, mô hình Mini-GPT chính ($8$ tầng $\times 512$, $\approx 29{,}6\text{M}$ tham số, huấn luyện $\approx 500\text{M}$ token) đạt Perplexity \textit{[TBD]} và Bits-Per-Character \textit{[TBD]}, cải thiện đáng kể so với hai mô hình cơ sở $n$-gram (\textit{[TBD]}) và LSTM tự viết cell (\textit{[TBD]}). Ngoài ra, nhóm thực hiện hai khảo sát mở rộng có kiểm soát theo luật ngân sách $D = 20 \times N_{\text{non-emb}}$ (mở rộng kích thước mô hình và mở rộng lượng dữ liệu lồng nhau từ $10\%$ đến $100\%$), các thí nghiệm cắt bỏ kiến trúc/cỡ từ vựng và đánh giá chất lượng sinh văn bản qua \texttt{distinct-$n$} và tỷ lệ lặp $n$-gram.
+\end{abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_analysis}
+\input{sections/06_conclusion_limitations}
+
+\bibliography{references}
+
+\end{document}
