@@ -1,0 +1,40 @@
+{
+  "model_name": "lstm_l3_h1024",
+  "data_version": "v1_bpe8192",
+  "split": "test",
+  "tag": "official",
+  "ctx": 512,
+  "is_full_split": true,
+  "total_nll": 10704598.8446,
+  "num_tokens": 2777878,
+  "n_chars": 9599416,
+  "avg_nll": 3.853517,
+  "perplexity": 47.1586,
+  "bpc": 1.608793,
+  "params": {
+    "total_params": 33568768,
+    "non_embedding_params": 25180160
+  },
+  "train_tokens": 49152000,
+  "train_config": {
+    "model_name": "lstm_l3_h1024",
+    "preset": "large",
+    "num_layers": 3,
+    "hidden_dim": 1024,
+    "dropout": 0.2,
+    "ctx": 512,
+    "batch_size": 16,
+    "grad_accum": 2,
+    "lr": 0.001,
+    "min_lr": 0.0001,
+    "warmup_steps": 150,
+    "max_steps": 3000,
+    "amp": true,
+    "seed": 42
+  },
+  "hardware": "cuda:NVIDIA L4",
+  "eval_time_sec": 37.59,
+  "timestamp": "2026-12-06T08:16:35",
+  "git_commit": "de91e9a",
+  "git_dirty": false
+}

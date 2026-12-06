@@ -1,0 +1,73 @@
+{
+  "model_name": "gpt_main_30m",
+  "data_version": "v1_bpe8192",
+  "split": "test",
+  "tag": "official",
+  "ctx": 512,
+  "is_full_split": true,
+  "total_nll": 7809946.1531,
+  "num_tokens": 2777878,
+  "n_chars": 9599416,
+  "avg_nll": 2.811479,
+  "perplexity": 16.6345,
+  "bpc": 1.173756,
+  "params": {
+    "total_params": 29630976,
+    "non_embedding_params": 25174528
+  },
+  "train_tokens": 503513088,
+  "train_config": {
+    "run_id": "gpt_main_30m_v1",
+    "config": {
+      "model": {
+        "preset": "main_30m",
+        "block_size": 512,
+        "dropout": 0.0
+      },
+      "data": {
+        "dir": "/content/data/v1_bpe8192"
+      },
+      "train": {
+        "batch_size": 32,
+        "grad_accum_steps": 4,
+        "tokens_per_param": 20,
+        "max_lr": 0.0006,
+        "min_lr": 6e-05,
+        "warmup_frac": 0.03,
+        "weight_decay": 0.1,
+        "betas": [
+          0.9,
+          0.95
+        ],
+        "grad_clip": 1.0,
+        "seed": 42
+      },
+      "eval": {
+        "interval": 250,
+        "iters": 40,
+        "batch_size": 32
+      },
+      "log": {
+        "interval": 20,
+        "ckpt_interval": 250,
+        "milestone_tokens": [
+          49152000
+        ],
+        "sample_prompt": "Việt Nam là"
+      }
+    },
+    "budget": {
+      "tokens_per_step": 65536,
+      "total_steps": 7683,
+      "warmup_steps": 230,
+      "total_tokens": 503513088,
+      "non_embedding_params": 25174528
+    },
+    "tokens_seen": 503513088
+  },
+  "hardware": "cuda:NVIDIA L4",
+  "eval_time_sec": 39.36,
+  "timestamp": "2026-12-06T08:17:24",
+  "git_commit": "de91e9a",
+  "git_dirty": false
+}

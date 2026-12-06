@@ -1,0 +1,28 @@
+{
+  "model_name": "uniform_baseline",
+  "data_version": "v1_bpe8192",
+  "split": "test",
+  "tag": "official",
+  "ctx": 512,
+  "is_full_split": true,
+  "total_nll": 25031217.9473,
+  "num_tokens": 2777878,
+  "n_chars": 9599416,
+  "avg_nll": 9.010913,
+  "perplexity": 8192.0,
+  "bpc": 3.761939,
+  "params": {
+    "total_params": 0,
+    "non_embedding_params": 0
+  },
+  "train_tokens": 0,
+  "train_config": {
+    "type": "uniform",
+    "vocab_size": 8192
+  },
+  "hardware": "cuda:NVIDIA L4",
+  "eval_time_sec": 0.0,
+  "timestamp": "2026-12-06T08:13:17",
+  "git_commit": "de91e9a",
+  "git_dirty": false
+}
