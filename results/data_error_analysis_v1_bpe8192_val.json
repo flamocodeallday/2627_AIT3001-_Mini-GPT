@@ -1,0 +1,294 @@
+{
+  "model_name": "gpt_main_30m",
+  "data_version": "v1_bpe8192",
+  "split": "val",
+  "hardware": "cuda:Tesla T4",
+  "git_commit": "unknown",
+  "git_dirty": false,
+  "overall": {
+    "num_chunks": 200,
+    "ctx": 512,
+    "num_tokens": 102400,
+    "mean_nll": 2.8354,
+    "ppl": 17.04
+  },
+  "by_category": {
+    "proper_noun_mid": {
+      "label": "Proper noun (mid-sentence)",
+      "count": 10601,
+      "share_pct": 10.35,
+      "mean_nll": 3.7999,
+      "ppl": 44.7
+    },
+    "number": {
+      "label": "Number / digit",
+      "count": 4338,
+      "share_pct": 4.24,
+      "mean_nll": 2.9542,
+      "ppl": 19.19
+    },
+    "subword_cont": {
+      "label": "Subword continuation (rare / split)",
+      "count": 14118,
+      "share_pct": 13.79,
+      "mean_nll": 2.1351,
+      "ppl": 8.46
+    },
+    "common_word": {
+      "label": "Common word / sentence start",
+      "count": 61454,
+      "share_pct": 60.01,
+      "mean_nll": 3.0448,
+      "ppl": 21.0
+    },
+    "punct_ws": {
+      "label": "Punctuation / whitespace",
+      "count": 11774,
+      "share_pct": 11.5,
+      "mean_nll": 1.6703,
+      "ppl": 5.31
+    },
+    "eos": {
+      "label": "End of document (<|endoftext|>)",
+      "count": 115,
+      "share_pct": 0.11,
+      "mean_nll": 2.801,
+      "ppl": 16.46
+    }
+  },
+  "by_frequency_tier": {
+    "rank_1_500": {
+      "label": "Rank 1--500 (very frequent)",
+      "count": 62557,
+      "share_pct": 61.09,
+      "mean_nll": 2.3917,
+      "ppl": 10.93,
+      "min_train_count": 110687,
+      "max_train_count": 8787553
+    },
+    "rank_501_2000": {
+      "label": "Rank 501--2,000 (frequent)",
+      "count": 26267,
+      "share_pct": 25.65,
+      "mean_nll": 3.2116,
+      "ppl": 24.82,
+      "min_train_count": 18689,
+      "max_train_count": 110661
+    },
+    "rank_2001_5000": {
+      "label": "Rank 2,001--5,000 (medium-rare)",
+      "count": 10849,
+      "share_pct": 10.59,
+      "mean_nll": 3.967,
+      "ppl": 52.83,
+      "min_train_count": 4461,
+      "max_train_count": 18679
+    },
+    "rank_gt_5000": {
+      "label": "Rank > 5,000 (rare / tail)",
+      "count": 2727,
+      "share_pct": 2.66,
+      "mean_nll": 4.8885,
+      "ppl": 132.75,
+      "min_train_count": 0,
+      "max_train_count": 4459
+    }
+  },
+  "top_error_tokens": [
+    {
+      "chunk_idx": 10,
+      "pos": 343,
+      "token_id": 3631,
+      "piece": " ngự",
+      "category": "common_word",
+      "freq_tier": "rank_2001_5000",
+      "train_count": 8096,
+      "train_rank": 3599,
+      "nll": 18.9184,
+      "context_before": "ang-sa. Trong sách có tên gọi chữ quốc",
+      "context_after": " (ngự chứ không phải là ngữ"
+    },
+    {
+      "chunk_idx": 146,
+      "pos": 248,
+      "token_id": 4081,
+      "piece": " ngưng",
+      "category": "common_word",
+      "freq_tier": "rank_gt_5000",
+      "train_count": 4307,
+      "train_rank": 5094,
+      "nll": 17.5302,
+      "context_before": " ghế.\n1908 - Hội đồng giáo dục công",
+      "context_after": " các phiên họp trong vòng 52 năm ("
+    },
+    {
+      "chunk_idx": 142,
+      "pos": 115,
+      "token_id": 4294,
+      "piece": " Cast",
+      "category": "proper_noun_mid",
+      "freq_tier": "rank_2001_5000",
+      "train_count": 6774,
+      "train_rank": 4024,
+      "nll": 16.8199,
+      "context_before": "ica.\n\nSau khi hoàn thành nghiên cứu của mình",
+      "context_after": "ellanos đã trở thành một giáo"
+    },
+    {
+      "chunk_idx": 61,
+      "pos": 330,
+      "token_id": 2615,
+      "piece": " hiển",
+      "category": "common_word",
+      "freq_tier": "rank_2001_5000",
+      "train_count": 10037,
+      "train_rank": 3116,
+      "nll": 16.8144,
+      "context_before": " ngừa chiến thắng của người La mã.Ngay sau đó",
+      "context_after": " nhiên rằng người La mã không thể đánh"
+    },
+    {
+      "chunk_idx": 61,
+      "pos": 439,
+      "token_id": 7500,
+      "piece": " Mill",
+      "category": "proper_noun_mid",
+      "freq_tier": "rank_2001_5000",
+      "train_count": 7063,
+      "train_rank": 3936,
+      "nll": 16.7264,
+      "context_before": "Seeboden tọa lạc ở cuối phía tây",
+      "context_after": "stätter See ngay bên"
+    },
+    {
+      "chunk_idx": 162,
+      "pos": 450,
+      "token_id": 2881,
+      "piece": " phúc",
+      "category": "common_word",
+      "freq_tier": "rank_2001_5000",
+      "train_count": 11863,
+      "train_rank": 2762,
+      "nll": 16.5866,
+      "context_before": " hai tổ chức đều nêu lên mối lo ngại liên quan",
+      "context_after": " lợi của cầu thủ do các trận đấu"
+    },
+    {
+      "chunk_idx": 108,
+      "pos": 343,
+      "token_id": 1788,
+      "piece": " buộc",
+      "category": "common_word",
+      "freq_tier": "rank_501_2000",
+      "train_count": 44309,
+      "train_rank": 1097,
+      "nll": 16.4959,
+      "context_before": ", Vương Nhậm Trọng từ chức\nTrần Vĩnh Quý",
+      "context_after": " từ chức\n\nSau khi cải tổ năm"
+    },
+    {
+      "chunk_idx": 78,
+      "pos": 146,
+      "token_id": 1345,
+      "piece": " chí",
+      "category": "common_word",
+      "freq_tier": "rank_501_2000",
+      "train_count": 70732,
+      "train_rank": 774,
+      "nll": 16.4776,
+      "context_before": ". Lãnh thổ rộng lớn của bang khi đó được phân",
+      "context_after": " thành tám khu: Acapulco"
+    },
+    {
+      "chunk_idx": 63,
+      "pos": 125,
+      "token_id": 1020,
+      "piece": " mình",
+      "category": "common_word",
+      "freq_tier": "rank_1_500",
+      "train_count": 198497,
+      "train_rank": 248,
+      "nll": 16.1305,
+      "context_before": " vấn cho tờ tạp chí Worldwide, cô tiết",
+      "context_after": " đã thu âm được gần 70 bài hát"
+    },
+    {
+      "chunk_idx": 101,
+      "pos": 444,
+      "token_id": 2462,
+      "piece": " tròn",
+      "category": "common_word",
+      "freq_tier": "rank_2001_5000",
+      "train_count": 17232,
+      "train_rank": 2139,
+      "nll": 16.0778,
+      "context_before": " tự sắc của Giáo hoàng về vấn đề các giám mục",
+      "context_after": " 75 tuổi ( “Imperare"
+    },
+    {
+      "chunk_idx": 15,
+      "pos": 245,
+      "token_id": 4950,
+      "piece": "oss",
+      "category": "subword_cont",
+      "freq_tier": "rank_2001_5000",
+      "train_count": 15993,
+      "train_rank": 2246,
+      "nll": 15.9721,
+      "context_before": "αλοπολη), ở As",
+      "context_after": " và Knid.\n\nVào thời kỳ"
+    },
+    {
+      "chunk_idx": 78,
+      "pos": 131,
+      "token_id": 7556,
+      "piece": " Mú",
+      "category": "proper_noun_mid",
+      "freq_tier": "rank_gt_5000",
+      "train_count": 347,
+      "train_rank": 7889,
+      "nll": 15.8165,
+      "context_before": ". Người đứng đầu bang đầu tiên là Melchor",
+      "context_after": "zquiz. Lãnh thổ rộng lớn"
+    },
+    {
+      "chunk_idx": 32,
+      "pos": 75,
+      "token_id": 7699,
+      "piece": " vần",
+      "category": "common_word",
+      "freq_tier": "rank_gt_5000",
+      "train_count": 2269,
+      "train_rank": 6535,
+      "nll": 15.7921,
+      "context_before": " trong Tam Tiên. Sứ mạng của CBGD",
+      "context_after": " chưa tiến triển gì nhiều. Vợ"
+    },
+    {
+      "chunk_idx": 42,
+      "pos": 438,
+      "token_id": 2304,
+      "piece": " tránh",
+      "category": "common_word",
+      "freq_tier": "rank_501_2000",
+      "train_count": 21054,
+      "train_rank": 1810,
+      "nll": 15.7116,
+      "context_before": " lệnh xử lý, Execution Trace Cache",
+      "context_after": " tình trạng lệnh bị chậm trễ khi chuyển"
+    },
+    {
+      "chunk_idx": 21,
+      "pos": 118,
+      "token_id": 6905,
+      "piece": " South",
+      "category": "proper_noun_mid",
+      "freq_tier": "rank_2001_5000",
+      "train_count": 10428,
+      "train_rank": 3024,
+      "nll": 15.6872,
+      "context_before": " em khỏe mạnh hơn và chi phí không cần thiết cho",
+      "context_after": " Carolina.\n\nVào ngày 20 tháng 11"
+    }
+  ]
+}

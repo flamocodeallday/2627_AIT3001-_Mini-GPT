@@ -7,9 +7,34 @@
 
 \subsection{Khảo sát Mở rộng Dữ liệu (Data Scaling)}
 \label{sec:analysis-data-scaling}
-Bổ sung song song cho \textit{model scaling}, thí nghiệm \textit{data scaling} cố định một cấu hình Mini-GPT tầm trung và một ngân sách compute duy nhất $D_{\text{budget}} = 20 \times N_{\text{non-emb}}$, chỉ thay đổi lượng dữ liệu huấn luyện duy nhất qua $4$ tập con lồng nhau trong Bảng~\ref{tab:data-scaling-subsets} ($10\% \rightarrow 25\% \rightarrow 50\% \rightarrow 100\%$). Thiết kế này kiểm định trực tiếp hai giả thuyết: (H1) mất mát đánh giá cải thiện đơn điệu theo log quy mô dữ liệu với lợi ích biên giảm dần; và (H2) dưới cùng ngân sách token xử lý, các tập nhỏ ($10\%$, $25\%$) lặp qua nhiều epoch hơn nên xuất hiện khoảng cách tổng quát hóa ($\text{val\_loss} - \text{train\_loss}$) sớm hơn.
+Bổ sung song song cho \textit{model scaling}, thí nghiệm \textit{data scaling} cố định cấu hình Mini-GPT \texttt{scale\_7m} ($6$ tầng $\times 320$, $5$ head, $N_{\text{non-emb}} = 7{,}38\text{M}$, $N_{\text{total}} = 10{,}16\text{M}$), bộ tách từ \texttt{v1\_bpe8192}, \texttt{ctx = 512} và ngân sách cố định $D = 20 \times N_{\text{non-emb}} = 147{,}59\text{M}$ token ($2{,}252$ bước, AdamW, warmup $67$ bước và cosine decay về \texttt{min\_lr}, \texttt{seed = 42}). Chỉ lượng dữ liệu huấn luyện duy nhất thay đổi qua $4$ tập con lồng nhau trong Bảng~\ref{tab:data-scaling-subsets} ($100\% \rightarrow 50\% \rightarrow 25\% \rightarrow 10\%$), tương ứng số lượt duyệt tăng từ $0{,}56$ lên $5{,}58$ epoch. Để bảo đảm điều kiện phần cứng và trình biên dịch đồng nhất tuyệt đối, cả $4$ mốc (bao gồm điểm \texttt{100\%} chạy lại từ \texttt{scale\_7m}) đều được huấn luyện trên cùng NVIDIA L4 (\texttt{bf16}, \texttt{--compile}) và đánh giá checkpoint cuối (\texttt{last.pt}) trên toàn bộ \texttt{val.bin} ($2{,}775{,}100$ token dự đoán; Bảng~\ref{tab:data-scaling-results} và Hình~\ref{fig:data-scaling}).
 
-\textit{[TV1 và TV2 điền bảng/đồ thị \texttt{best\_val\_loss}, \texttt{final\_val\_loss}, \texttt{test\_ppl} và số epoch lặp qua từng mốc \texttt{frac0.10}, \texttt{frac0.25}, \texttt{frac0.50}, \texttt{1.00} sau khi chạy trên Colab Pro.]}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Tập} & \textbf{Epoch} & \textbf{Val Loss} & \textbf{PPL} & \textbf{BPC} & \textbf{$\Delta$ Loss} \\
+\midrule
+\texttt{100\%} & 0{,}56 & 3{,}5028 & 33{,}21 & 1{,}4690 & $0{,}0000$ \\
+\texttt{50\%}  & 1{,}12 & 3{,}4986 & 33{,}07 & 1{,}4672 & $-0{,}0043$ \\
+\texttt{25\%}  & 2{,}24 & 3{,}5173 & 33{,}69 & 1{,}4751 & $+0{,}0145$ \\
+\texttt{10\%}  & 5{,}58 & 3{,}5493 & 34{,}79 & 1{,}4885 & $+0{,}0465$ \\
+\bottomrule
+\end{tabular}
+\caption{Kết quả \textit{data scaling} trên cấu hình cố định \texttt{scale\_7m} ($D = 147{,}59\text{M}$ token, cả $4$ mốc chạy cùng NVIDIA L4 với \texttt{--compile}, đánh giá \texttt{last.pt} trên toàn bộ \texttt{val.bin}). $\Delta$ Loss là chênh lệch mất mát so với mốc \texttt{100\%}.}
+\label{tab:data-scaling-results}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/data_scaling_scale7m.pdf}
+\caption{Mất mát kiểm định (\texttt{val.bin}) của \texttt{scale\_7m} theo số epoch huấn luyện dưới ngân sách compute cố định $147{,}59\text{M}$ token, đối chiếu ngưỡng lặp $\approx 4$ epoch của \citet{muennighoff-etal-2023-scaling}.}
+\label{fig:data-scaling}
+\end{figure}
+
+Kết quả thực nghiệm kiểm chứng sát ngưỡng bão hòa lặp dữ liệu của \citet{muennighoff-etal-2023-scaling}: mốc \texttt{50\%} ($1{,}12$ epoch) đạt chất lượng \textbf{tương đương} mốc \texttt{100\%} ($0{,}56$ epoch); chênh lệch nhỏ $-0{,}0043$ nats nằm trong dao động lấy mẫu ngẫu nhiên của một hạt giống và không hàm ý \texttt{50\%} vượt trội hơn \texttt{100\%}, phản ánh lợi ích cận biên rất nhỏ khi lặp dưới $1{,}2$ epoch. Mốc \texttt{25\%} ($2{,}24$ epoch) mới tăng nhẹ $+0{,}0145$ nats, trong khi mốc \texttt{10\%} ($5{,}58$ epoch, vượt ngưỡng $\approx 4$ epoch) suy giảm rõ rệt ($+0{,}0465$ nats, PPL tăng từ $33{,}21$ lên $34{,}79$). Về hành vi quá khớp, dù lịch cosine decay giúp mất mát kiểm định vẫn giảm nhẹ tới bước cuối (\texttt{final\_val\_loss} $\approx$ \texttt{best\_val\_loss}), khoảng cách tổng quát hóa ($\text{val\_loss} - \text{train\_loss}$) ở mốc \texttt{10\%} nới rộng rõ nhất (\texttt{train\_loss} cuối xuống $\approx 3{,}31$--$3{,}40$ thấp hơn mốc \texttt{50\%} ở $\approx 3{,}38$--$3{,}48$, trong khi \texttt{val\_loss} cao hơn $+0{,}051$ nats), phản ánh mô hình bắt đầu ghi nhớ dữ liệu lặp khi vượt $4$ epoch. Điều này cũng xác nhận cấu hình Mini-GPT chính ($30\text{M}$, huấn luyện $503{,}5\text{M}$ token $\approx 1{,}91$ epoch trên \texttt{v1\_bpe8192}) nằm hoàn toàn trong vùng lặp an toàn.
 
 \subsection{Nghiên cứu Cắt bỏ (Ablation Studies)}
 \label{sec:analysis-ablation}
@@ -21,26 +46,69 @@ Bổ sung song song cho \textit{model scaling}, thí nghiệm \textit{data scali
 
 \subsection{Đánh giá Chiến lược Sinh văn bản (Sampling)}
 \label{sec:analysis-sampling}
-Sử dụng bộ $20$ \textit{prompt} tiếng Việt đa lĩnh vực trong \texttt{configs/prompts.txt} và script đánh giá tự động \texttt{scripts/eval\_sampling.py}, nhóm đo độ đa dạng từ vựng qua \texttt{distinct-$n$} (tỷ lệ $n$-gram duy nhất trên tổng số $n$-gram sinh ra) và tỷ lệ thoái hóa lặp $n$-gram ($\text{rep-}n = 1 - \text{distinct-}n$) giữa các chiến lược giải mã (Bảng~\ref{tab:sampling-results}).
+Sử dụng \texttt{last.pt} của Mini-GPT chính ($30\text{M}$, bước $7{,}683$), $20$ \textit{prompt} tiếng Việt đa lĩnh vực trong \texttt{configs/prompts.txt} và script đánh giá \texttt{scripts/eval\_sampling.py}, nhóm cố định \texttt{--max\_new\_tokens 200 --no\_stop\_at\_eos} để đồng nhất độ dài khi đo. Vì \textit{Greedy} có $N=20$ mẫu ($1$ mẫu/\textit{prompt}) trong khi $3$ chiến lược ngẫu nhiên có $N=60$ mẫu ($3$ mẫu/\textit{prompt}, \texttt{seed = 42}), bảng báo cáo dùng \textbf{trung bình theo mẫu} (\texttt{mean\_distinct-$n$} và $\texttt{mean\_rep-}n = 1 - \texttt{mean\_distinct-}n$) thay cho \texttt{corpus\_distinct} nhằm loại bỏ sai lệch do tổng độ dài gộp khác nhau. Đánh giá mức từ kèm dấu câu (\texttt{--unit word}, chữ thường) cho thấy độ dài trung bình đồng đều giữa các nhóm ($185{,}4$--$188{,}6$ đơn vị; $200{,}0$--$201{,}3$ token BPE) và được tổng hợp ở Bảng~\ref{tab:sampling-results}.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{1.4pt}
+\begin{tabular}{@{}lcrrrrrr@{}}
+\toprule
+\textbf{Chiến lược} & \textbf{$T$} & \textbf{Dist-1} & \textbf{Dist-2} & \textbf{Dist-3} & \textbf{Rep-2} & \textbf{Rep-3} & \textbf{Rep-4} \\
+\midrule
+Greedy            & 0    & 0{,}120 & 0{,}143 & 0{,}156 & 0{,}857 & 0{,}844 & 0{,}836 \\
+Temp              & 0{,}8 & 0{,}464 & 0{,}716 & 0{,}818 & 0{,}284 & 0{,}182 & 0{,}125 \\
+Top-$k$ ($k=40$)  & 1{,}0 & 0{,}489 & 0{,}770 & 0{,}866 & 0{,}230 & 0{,}134 & 0{,}085 \\
+Top-$p$ ($p=0,9$) & 1{,}0 & \textbf{0{,}572} & \textbf{0{,}852} & \textbf{0{,}935} & \textbf{0{,}148} & \textbf{0{,}065} & \textbf{0{,}032} \\
+\bottomrule
+\end{tabular}
+\caption{Đánh giá trung bình theo mẫu (\texttt{mean\_distinct-$n$}, \texttt{mean\_rep-$n$}) ở mức từ trên $20$ \textit{prompt} chuẩn từ Mini-GPT chính ($30\text{M}$, \texttt{max\_new\_tokens = 200}); ghi rõ nhiệt độ $T=0{,}8$ của \texttt{Temp} so với $T=1{,}0$ của \texttt{Top-$k$} và \texttt{Top-$p$}.}
+\label{tab:sampling-results}
+\end{table}
+
+Giải mã \texttt{Greedy} thoái hóa lặp cực nặng (\texttt{Rep-2} $= 85{,}7\%$, \texttt{Rep-3} $= 84{,}4\%$, \texttt{Dist-1} $= 0{,}120$), nhanh chóng kẹt vào vòng lặp mệnh đề như \textit{``rồi làm tri huyện Thanh Chương''} hay \textit{``gồm 4 tập''}. Ba chiến lược ngẫu nhiên cải thiện đơn điệu theo thứ tự \texttt{Temp} ($T=0{,}8$) $\rightarrow$ \texttt{Top-$k$} ($T=1{,}0, k=40$) $\rightarrow$ \texttt{Top-$p$} ($T=1{,}0, p=0{,}9$); lưu ý rằng mức tăng từ \texttt{Temp} sang \texttt{Top-$k$}/\texttt{Top-$p$} phản ánh đồng thời ảnh hưởng của nhiệt độ ($0{,}8$ làm nhọn phân phối hơn $1{,}0$) lẫn cơ chế cắt đuôi phân phối, trong đó \texttt{Top-$p$} đạt độ đa dạng cao nhất (\texttt{Dist-2} $= 0{,}852$, \texttt{Dist-3} $= 0{,}935$) và tỷ lệ lặp thấp nhất (\texttt{Rep-3} $= 6{,}5\%$, \texttt{Rep-4} $= 3{,}2\%$). Kiểm chứng chéo ở mức token BPE cho xu hướng hoàn toàn nhất quán (\texttt{Rep-3} giảm từ $0{,}843$ xuống $0{,}067$). Đối chiếu định tính với $n$-gram và LSTM từ bảng phân tích lỗi cho thấy Mini-GPT $30\text{M}$ dùng \texttt{Top-$p$} duy trì mạch văn và bố cục đề mục Wikipedia tiếng Việt tốt hơn hẳn, tuy ở quy mô $30\text{M}$ tham số vẫn xuất hiện ảo giác sự kiện ở địa danh và mốc lịch sử.
+
+\subsection{Phân tích lỗi và Ví dụ minh họa}
+\label{sec:analysis-errors}
+\paragraph{Phân tích lỗi gắn với dữ liệu (TV1).}
+Để tách bạch các nguồn lỗi bắt nguồn trực tiếp từ ngữ liệu và bộ tách từ, nhóm đánh giá Mini-GPT chính ($30\text{M}$, \texttt{last.pt}) trên cùng $200$ đoạn kiểm định ($102{,}400$ token của \texttt{v1\_bpe8192/val.bin}, NLL chung $2{,}8354$, PPL $17{,}04$) rồi phân rã mất mát theo loại token và theo hạng tần suất đếm trên toàn bộ \texttt{train.bin} ($263{,}99\text{M}$ token; Bảng~\ref{tab:data-error-analysis}). Kết quả cho thấy hai quy luật nổi bật: (1) \textit{Tên riêng viết hoa giữa câu} là nhóm khó nhất ($\text{NLL} = 3{,}800$, $\text{PPL} = 44{,}70$, chiếm $10{,}4\%$), cao hơn đáng kể so với \textit{từ thường} ($\text{PPL} = 21{,}00$) và \textit{số/mốc thời gian} ($\text{PPL} = 19{,}19$). Ngược lại, \textit{mảnh subword nối tiếp} có PPL thấp ($8{,}46$): khi \texttt{CustomBPE} tách các tên riêng ngoại lai (\texttt{Cast|ellanos}, \texttt{Mill|stätter}, \texttt{Melchor Mú|zquiz}), phần lớn bất định dồn vào mảnh khởi đầu ($\text{NLL} = 15{,}8$--$16{,}8$), còn các mảnh tiếp theo dễ dự đoán hơn nhờ ràng buộc chính tả nội từ. (2) Mất mát tăng đơn điệu rất mạnh dọc theo đuôi dài tần suất trên \texttt{train.bin}, từ $\text{PPL} = 10{,}93$ ở nhóm hạng $1$--$500$ lên tới $\text{PPL} = 132{,}75$ (cao gấp $12{,}1\times$) ở nhóm hiếm hạng $>5{,}000$ ($2{,}7\%$ số token; chẳng hạn \texttt{Mú} chỉ xuất hiện $347$ lần trong tập huấn luyện). Ngoài ra, khảo sát Top-$15$ token mất mát cao nhất ghi nhận một phần đỉnh lỗi ($>15$ nats) xuất phát từ lỗi chính tả có sẵn trong Wikipedia tiếng Việt gốc (như \textit{``phân chí''}, \textit{``tiết mình''}, \textit{``vần chưa''} hay cụm giải thích từ \textit{``chữ quốc ngự''} ở $\text{NLL} = 18{,}92$; chi tiết tại Bảng~\ref{tab:top15-error-tokens}, Phụ lục~\ref{app:top15-errors}).
 
 \begin{table}[t]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.2pt}
-\begin{tabular}{@{}lrrrrr@{}}
+\begin{tabular}{@{}lrrr@{}}
 \toprule
-\textbf{Chiến lược} & \textbf{Len} & \textbf{Dist-1} & \textbf{Dist-2} & \textbf{Rep-2} & \textbf{Rep-3} \\
+\textbf{Nhóm phân tích} & \textbf{Tỷ lệ} & \textbf{NLL} & \textbf{PPL} \\
 \midrule
-Greedy ($T=0$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
-Temp ($T=0{,}8$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
-Top-$k$ ($k=40$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
-Top-$p$ ($p=0{,}9$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+\multicolumn{4}{@{}l}{\textit{Theo loại token}} \\
+Tên riêng (giữa câu)        & 10{,}4\% & 3{,}800 & 44{,}70 \\
+Từ thường / đầu câu         & 60{,}0\% & 3{,}045 & 21{,}00 \\
+Số / mốc thời gian          &  4{,}2\% & 2{,}954 & 19{,}19 \\
+Kết thúc bài (EOS)          &  0{,}1\% & 2{,}801 & 16{,}46 \\
+Mảnh subword nối tiếp       & 13{,}8\% & 2{,}135 &  8{,}46 \\
+Dấu câu / khoảng trắng      & 11{,}5\% & 1{,}670 &  5{,}31 \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Theo hạng tần suất trên \texttt{train.bin}}} \\
+Hạng 1--500 (rất phổ biến)  & 61{,}1\% & 2{,}392 &  10{,}93 \\
+Hạng 501--2{,}000 (phổ biến)& 25{,}7\% & 3{,}212 &  24{,}82 \\
+Hạng 2{,}001--5{,}000 (ít gặp) & 10{,}6\% & 3{,}967 &  52{,}83 \\
+Hạng $>5{,}000$ (hiếm)      &  2{,}7\% & 4{,}889 & 132{,}75 \\
 \bottomrule
 \end{tabular}
-\caption{Đánh giá độ đa dạng (\texttt{distinct-$n$}) và tỷ lệ lặp (\texttt{rep-$n$}) của các chiến lược sinh trên $20$ \textit{prompt} chuẩn (\textit{TV2 sinh mẫu và TV1/TV2 điền kết quả đo từ \texttt{scripts/eval\_sampling.py}}).}
-\label{tab:sampling-results}
+\caption{Phân rã mất mát (NLL, PPL) của Mini-GPT chính ($30\text{M}$) theo loại token và hạng tần suất trên \texttt{train.bin} ($200$ đoạn \texttt{val.bin} $= 102{,}400$ token, NLL chung $2{,}8354$, PPL $17{,}04$).}
+\label{tab:data-error-analysis}
 \end{table}
 
-\subsection{Phân tích lỗi và Ví dụ minh họa}
-\label{sec:analysis-errors}
-\textit{[TV1 và TV3 phối hợp phân tích lỗi định lượng theo nhóm token (tên riêng tiếng Việt/nước ngoài, mốc thời gian/số liệu, thực thể hiếm), trực quan hóa ma trận attention (TV3) và chọn $2$--$3$ cặp ví dụ sinh văn bản tiêu biểu (đầu ra tốt vs đầu ra lặp hoặc sai thực tế) để minh họa giới hạn của mô hình $30\text{M}$ tham số.]}
+\paragraph{Ví dụ minh họa từ mẫu sinh.}
+Đối chiếu định tính $200$ mẫu sinh trong \texttt{results/samples/} minh họa trực tiếp giới hạn của mô hình $30\text{M}$ tham số:
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\setlength{\parskip}{0pt}
+\item \textit{Mạch văn đúng lĩnh vực (Top-$p$, $p=0{,}9$):} Với \textit{prompt} \textit{``Quang hợp là quá trình sinh hóa...''} và \textit{``Hệ Mặt Trời...''}, mô hình giữ được trường từ vựng chuyên ngành (\textit{chất hữu cơ}, \textit{vi sinh vật}, \textit{quỹ đạo}, \textit{lực hấp dẫn}) và bố cục đề mục tự nhiên của Wikipedia tiếng Việt.
+\item \textit{Thoái hóa lặp (Greedy):} Với \textit{``Nguyễn Du (1765--1820)...''}, giải mã tham lam nhanh chóng rơi vào vòng lặp cố định \textit{``rồi làm tri huyện Thanh Chương,''}, còn với \textit{``Việt Nam...''} lặp nguyên mệnh đề \textit{``tồn tại từ năm 1955 đến năm 1975''}.
+\item \textit{Ảo giác thực thể và khuôn mẫu hành chính (Top-$p$):} Tương ứng với PPL cao ở nhóm tên riêng và số liệu, mô hình thường ghép sai địa danh--mốc năm (\textit{``Việt Nam... nằm ở Đông Âu''}, \textit{``thành lập năm 1989''}; \textit{``Định lý Pythagoras... Vào ngày 2 tháng 2 năm 1953, cha ông qua đời... tại Macau''}; \textit{``Nguyễn Du tên thật là Tố Hữu''}). Đặc biệt, với \textit{prompt} \textit{``Hà Nội là thủ đô...''}, cả ba mẫu Top-$p$ đều trượt sang văn phong bài hành chính xã/phường dày đặc trong tập huấn luyện (\textit{``nằm ở phía nam của Đồng Tháp... Theo Nghị định số 118/2016/NĐ-CP''}, \textit{``Phía đông giáp phường... Phía tây giáp phường...''}), liên hệ trực tiếp tới nhóm bài khung mẫu đã ghi nhận ở Mục~\ref{sec:exp-data}.
+\end{itemize}
+
+\paragraph{So sánh 3 họ mô hình và Attention (TV3).}
+\textit{[Thành viên 3 bổ sung phân tích lỗi định lượng theo vị trí ngữ cảnh so sánh $n$-gram, LSTM và Mini-GPT, cùng trực quan hóa ma trận attention.]}
