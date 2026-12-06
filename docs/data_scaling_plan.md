@@ -1,7 +1,7 @@
 # Kế hoạch thí nghiệm Data Scaling (`docs/data_scaling_plan.md`)
 
 > Tài liệu thiết kế thí nghiệm mở rộng của Thành viên 1, đồng bộ với bộ **Quyết định đã chốt ngày 25/11 (A, B, C, D)** và bổ sung song song cho thí nghiệm Model Scaling của Thành viên 3.
-> **Cập nhật N3 (`04/12/2026`):** Chốt cấu hình chính thức sang preset **`scale_7m`** (`configs/gpt/scaling.yaml`, $D = 147{,}587{,}072 \approx 147{,}6\text{M}$ token), tái sử dụng trực tiếp điểm `100%` của TV3 (`results/scale_7m_v1_bpe8192_val.json`) và cập nhật giả thuyết H1/H2 theo ngưỡng lặp ~4 epoch của Muennighoff et al. (2023).
+> **Cập nhật N3 (`04/12/2026`) & Chỉnh sửa sau góp ý (`06/12/2026`):** Chốt cấu hình chính thức sang preset **`scale_7m`** (`configs/gpt/scaling.yaml`, $D = 147{,}587{,}072 \approx 147{,}6\text{M}$ token) và cập nhật giả thuyết H1/H2 theo ngưỡng lặp ~4 epoch của Muennighoff et al. (2023). Sau góp ý của nhóm trưởng về đồng nhất phần cứng/trình biên dịch, mốc `100%` được chạy lại thành `ds_scale7m_frac1.00` trên cùng **NVIDIA L4 (`bf16`, `--compile`)** (`val_loss = 3.5028`, khớp trong khoảng `0.0008` nats với bản T4 `3.5020` của TV3).
 
 ---
 
@@ -46,7 +46,7 @@ $$S_{10\%} \subset S_{25\%} \subset S_{50\%} \subset S_{100\%}$$
   - Optimizer & lịch học: AdamW (`max_lr = 6e-4`, `min_lr = 6e-5`, `weight_decay = 0.1`, `betas = [0.9, 0.95]`, `grad_clip = 1.0`, `seed = 42`), warmup tuyến tính rồi cosine decay về `min_lr` đúng tại bước `2,252`.
   - Theo dõi trong khi train: `eval.interval = 250`, `eval.iters = 40`, `log.interval = 20`, `log.ckpt_interval = 250`.
 - **Lý do chốt `scale_7m`:**
-  1. Tái sử dụng trực tiếp điểm `100%` (`scaling_scale_7m_v1_bpe8192`) đã huấn luyện và đánh giá chính thức bởi TV3 (`val_loss = 3.5020`, `PPL = 33.18`, `BPC = 1.4687`), bảo đảm đồng nhất tuyệt đối với đường Model Scaling và tiết kiệm thời gian GPU.
+  1. Neo theo đúng cấu hình `scale_7m` từ chuỗi Model Scaling của TV3 (`val_loss = 3.5020` trên Tesla T4), đồng thời chạy lại run đối chứng đồng bộ `ds_scale7m_frac1.00` trên NVIDIA L4 + `--compile` (`val_loss = 3.5028`, `PPL = 33.21`, `BPC = 1.4690`, `723.0s`) để toàn bộ 4 mốc (`100%`, `50%`, `25%`, `10%`) có cùng phần cứng và cấu hình biên dịch.
   2. Dải số epoch `0.56 -> 1.12 -> 2.24 -> 5.58` quét đúng hai phía ngưỡng lặp ~4 epoch của Muennighoff et al. (2023), cho phép kiểm định trực tiếp vùng bão hòa ($\le 4$ epoch) và vùng suy giảm ($> 4$ epoch) trên dữ liệu tiếng Việt.
   3. Thời lượng huấn luyện phù hợp để chạy trọn cả `3` mốc trên Colab Pro (**GPU L4 hoặc A100** với `bf16` và `--compile`; không dùng T4).
 
@@ -57,9 +57,9 @@ $$S_{10\%} \subset S_{25\%} \subset S_{50\%} \subset S_{100\%}$$
 | `ds_scale7m_frac0.10` | `v1_bpe8192_frac0.10` | `26,429,097` | `5.58` | Vượt ngưỡng ~4 epoch (Muennighoff et al., 2023); kiểm chứng suy giảm & overfitting |
 | `ds_scale7m_frac0.25` | `v1_bpe8192_frac0.25` | `65,751,419` | `2.24` | Vùng lặp trung bình dưới ngưỡng ~4 epoch |
 | `ds_scale7m_frac0.50` | `v1_bpe8192_frac0.50` | `131,971,948` | `1.12` | Xấp xỉ 1 epoch; kỳ vọng rất sát mốc `100%` |
-| `scaling_scale_7m_v1_bpe8192` | `v1_bpe8192` | `263,990,187` | `0.56` | Tái sử dụng từ TV3 (`val_loss = 3.5020`, `PPL = 33.18`, `BPC = 1.4687`) |
+| `ds_scale7m_frac1.00` | `v1_bpe8192` | `263,990,187` | `0.56` | Chạy đồng bộ trên L4 + `--compile` (`val_loss = 3.5028`, `PPL = 33.21`, `BPC = 1.4690`; tham chiếu T4 TV3: `3.5020`) |
 
-*(Thứ tự ưu tiên chạy trên Colab Pro: `frac0.50` $\to$ `frac0.25` $\to$ `frac0.10` trên GPU L4/A100 với `bf16` + `--compile`; không dùng T4.)*
+*(Cả 4 mốc `frac1.00`, `frac0.50`, `frac0.25`, `frac0.10` đều chạy trên GPU NVIDIA L4 với `bf16` + `--compile`; không dùng T4.)*
 
 ---
 

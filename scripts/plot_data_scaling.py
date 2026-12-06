@@ -21,8 +21,10 @@ RUN_SPECS: tuple[dict[str, Any], ...] = (
         "fraction": 1.00,
         "data_version": "v1_bpe8192",
         "unique_tokens": 263_990_187,
-        "val_json": "results/scale_7m_v1_bpe8192_val.json",
-        "train_json": "results/train_scaling_scale_7m_v1_bpe8192.json",
+        "val_json": "results/data_scaling/ds_scale7m_frac1.00_v1_bpe8192_val.json",
+        "train_json": "results/train_ds_scale7m_frac1.00.json",
+        "fallback_val_json": "results/scale_7m_v1_bpe8192_val.json",
+        "fallback_train_json": "results/train_scaling_scale_7m_v1_bpe8192.json",
     },
     {
         "label": "50%",
@@ -61,8 +63,18 @@ def collect_data_scaling_records(repo_root: Path) -> list[dict[str, Any]]:
     """Load and join official val evaluation and training monitor records."""
     records: list[dict[str, Any]] = []
     for spec in RUN_SPECS:
-        val_data = _load_json(repo_root / spec["val_json"])
-        train_data = _load_json(repo_root / spec["train_json"])
+        val_path = repo_root / spec["val_json"]
+        train_path = repo_root / spec["train_json"]
+        if (
+            not (val_path.exists() and train_path.exists())
+            and "fallback_val_json" in spec
+            and "fallback_train_json" in spec
+        ):
+            val_path = repo_root / spec["fallback_val_json"]
+            train_path = repo_root / spec["fallback_train_json"]
+
+        val_data = _load_json(val_path)
+        train_data = _load_json(train_path)
 
         epochs = float(train_data["epochs"])
         total_tokens_seen = int(train_data["budget"]["total_tokens"])

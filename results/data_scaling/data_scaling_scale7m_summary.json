@@ -3,21 +3,21 @@
     "label": "100%",
     "fraction": 1.0,
     "data_version": "v1_bpe8192",
-    "run_id": "scaling_scale_7m_v1_bpe8192",
-    "model_name": "scale_7m",
+    "run_id": "ds_scale7m_frac1.00",
+    "model_name": "ds_scale7m_frac1.00",
     "unique_tokens": 263990187,
     "total_tokens_seen": 147587072,
     "epochs": 0.5590627200093615,
-    "val_loss": 3.501993,
-    "perplexity": 33.1815,
-    "bpc": 1.468657,
+    "val_loss": 3.502802,
+    "perplexity": 33.2084,
+    "bpc": 1.468996,
     "eval_tokens": 2775100,
     "n_chars": 9546585,
-    "monitor_best_val_loss": 3.508988583087921,
-    "monitor_final_val_loss": 3.509320968389511,
-    "hardware": "cuda:Tesla T4",
-    "train_time_sec": 5561.7,
-    "git_commit": "982625f",
+    "monitor_best_val_loss": 3.509148669242859,
+    "monitor_final_val_loss": 3.509988820552826,
+    "hardware": "cuda:NVIDIA L4",
+    "train_time_sec": 723.0,
+    "git_commit": "270294d",
     "delta_val_loss_vs_100": 0.0
   },
   {
@@ -39,7 +39,7 @@
     "hardware": "cuda:NVIDIA L4",
     "train_time_sec": 729.8,
     "git_commit": "270294d",
-    "delta_val_loss_vs_100": -0.003442000000000167
+    "delta_val_loss_vs_100": -0.004251000000000005
   },
   {
     "label": "25%",
@@ -60,7 +60,7 @@
     "hardware": "cuda:NVIDIA L4",
     "train_time_sec": 701.9,
     "git_commit": "270294d",
-    "delta_val_loss_vs_100": 0.015330999999999761
+    "delta_val_loss_vs_100": 0.014521999999999924
   },
   {
     "label": "10%",
@@ -81,6 +81,6 @@
     "hardware": "cuda:NVIDIA L4",
     "train_time_sec": 702.1,
     "git_commit": "270294d",
-    "delta_val_loss_vs_100": 0.047266999999999726
+    "delta_val_loss_vs_100": 0.04645799999999989
   }
 ]

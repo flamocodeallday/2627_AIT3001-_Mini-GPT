@@ -24,33 +24,10 @@ Sau bước chuẩn hóa, lọc và khử trùng lặp chính xác bằng SHA-25
 \label{tab:corpus-stats}
 \end{table}
 
-\paragraph{Kiểm định rò rỉ dữ liệu và chất lượng từ vựng.}
-Kiểm tra mã băm SHA-256 trên toàn bộ $308{,}956$ bài sạch ghi nhận \textbf{0} bài trùng lặp chính xác giữa \texttt{train--val}, \texttt{train--test} và \texttt{val--test}. Với kiểm định gần trùng (\textit{near-duplicate}) trên mẫu ngẫu nhiên ($20{,}000$ bài \texttt{train} $\times$ $500$ bài mỗi tập đánh giá, dùng word 5-shingle, MinHash LSH và kiểm chứng Jaccard chính xác $\ge 0{,}80$), chỉ có $2/500$ bài ($0{,}4\%$) ở \texttt{val} ($\text{Jaccard}_{\max} = 0{,}944$) và $2/500$ bài ($0{,}4\%$) ở \texttt{test} ($\text{Jaccard}_{\max} = 0{,}939$). Đối chiếu thủ công cho thấy đây đều là các bài Wikipedia sinh tự động theo khung cố định (\textit{bot boilerplate} về quận Hoa Kỳ, đô thị Tây Ban Nha hoặc loài thực vật), không phải lỗi rò rỉ chia tập.
+\paragraph{Tóm tắt kiểm định dữ liệu, chốt \texorpdfstring{$V = 8{,}192$}{V = 8192} và Tập con Data Scaling.}
+Kiểm định mã băm SHA-256 trên toàn bộ $308{,}956$ bài xác nhận \textbf{0} bài trùng lặp chính xác giữa các tập; kiểm định gần trùng bằng MinHash LSH ghi nhận chỉ $0{,}4\%$ bài khung mẫu tự động (\textit{bot boilerplate}) ở \texttt{val}/\texttt{test}, và trên \texttt{train.bin} chỉ còn duy nhất \textbf{1}/$7{,}935$ token ghép không xuất hiện (chi tiết quy trình kiểm định tại Phụ lục~\ref{app:quality-audit}).
 
-Trên \texttt{train.bin} ($503{,}52\text{ MiB}$), chỉ có $48/8{,}192$ ($0{,}59\%$) token không xuất hiện (chủ yếu là byte đơn ít gặp trong dải $0..255$) và duy nhất \textbf{1} token ghép trong dải $257..8191$ có tần suất $0$ (tiền tố byte trung gian đã được gộp tiếp thành âm tiết hoàn chỉnh). Kiểm định nội bộ $7{,}935$ token ghép cho thấy $97{,}81\%$ giải mã UTF-8 hợp lệ, $91{,}12\%$ là token chữ cái Latinh/tiếng Việt với độ dài trung bình $4{,}82$ byte.
-
-\begin{table}[t]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{2.5pt}
-\begin{tabular}{@{}llrrrrr@{}}
-\toprule
-\textbf{Bộ} & \textbf{Vocab} & \textbf{Train(s)} & \textbf{B/Tok} & \textbf{C/Tok} & \textbf{Fert.} & \textbf{Emb(512)} \\
-\midrule
-Custom & 4{,}096  & 23{,}26 & 4{,}119 & 3{,}218 & 1{,}470 & 2{,}10M \\
-HF     & 4{,}096  & 4{,}93  & 4{,}097 & 3{,}201 & 1{,}478 & ---     \\
-Custom & \textbf{8{,}192}  & 26{,}96 & 4{,}408 & 3{,}444 & 1{,}374 & 4{,}19M \\
-HF     & 8{,}192  & 5{,}90  & 4{,}396 & 3{,}435 & 1{,}377 & ---     \\
-Custom & 16{,}384 & 28{,}52 & 4{,}604 & 3{,}597 & 1{,}315 & 8{,}39M \\
-HF     & 16{,}384 & 6{,}61  & 4{,}597 & 3{,}592 & 1{,}317 & ---     \\
-\bottomrule
-\end{tabular}
-\caption{Khảo sát cỡ từ vựng trên mẫu $40\text{ MiB}$ \texttt{train} (đánh giá trên toàn bộ $3{,}011$ bài \texttt{val}), đối chiếu với HuggingFace \texttt{tokenizers}. B/Tok: byte/token; Fert.: token/từ; Emb(512): tham số embedding weight tying ở $d_{\text{model}} = 512$.}
-\label{tab:vocab-benchmark}
-\end{table}
-
-\paragraph{Lý do chốt \texorpdfstring{$V = 8{,}192$}{V = 8192} và Tập con Data Scaling.}
-Bảng~\ref{tab:vocab-benchmark} cho thấy \texttt{CustomBPE} đạt độ nén và \textit{fertility} tương đương (nhỉnh hơn nhẹ nhờ regex giữ liền dấu tiếng Việt) so với thư viện tham chiếu HuggingFace \texttt{tokenizers}. Chọn $V = 8{,}192$ giúp nén tốt hơn $4{,}096$ ($\approx 7\%$ thông tin nhiều hơn trên cùng cửa sổ $512$ token) trong khi chi phí embedding chỉ chiếm $4{,}19\text{M}$ ($\approx 14{,}2\%$ tổng $29{,}6\text{M}$ tham số của GPT chính), tránh tình trạng embedding $8{,}39\text{M}$ ở $V = 16{,}384$ lấn át dung lượng khối Transformer ở các mô hình nhỏ $10\text{M}$--$20\text{M}$. Phục vụ thí nghiệm \textit{data scaling}, $3$ tập con lồng nhau ($S_{10\%} \subset S_{25\%} \subset S_{50\%} \subset S_{100\%}$) được trích nguyên lát cắt \texttt{uint16} từ \texttt{train.bin} sau hoán vị cố định \texttt{seed = 42} và dùng chung \texttt{val}/\texttt{test}/\texttt{tokenizer.json} (Bảng~\ref{tab:data-scaling-subsets}).
+Khảo sát cỡ từ vựng $\{4{,}096; 8{,}192; 16{,}384\}$ đối chiếu HuggingFace \texttt{tokenizers} (Bảng~\ref{tab:vocab-benchmark}, Phụ lục~\ref{app:vocab-benchmark}) cho thấy \texttt{CustomBPE} đạt độ nén và \textit{fertility} tương đương thư viện chuẩn ($3{,}444$ vs $3{,}435$ ký tự/token, \textit{fertility} $1{,}374$ ở $V = 8{,}192$). Mức $V = 8{,}192$ được chọn vì nén tốt hơn $\approx 7\%$ so với $4{,}096$ nhưng chi phí embedding chỉ $4{,}19\text{M}$ ($\approx 14{,}2\%$ tổng $29{,}6\text{M}$ tham số của GPT chính), tránh tình trạng embedding $8{,}39\text{M}$ ở $16{,}384$ lấn át khối Transformer ở các mô hình nhỏ. Phục vụ thí nghiệm \textit{data scaling}, $3$ tập con lồng nhau ($S_{10\%} \subset S_{25\%} \subset S_{50\%} \subset S_{100\%}$) được trích nguyên lát cắt \texttt{uint16} từ \texttt{train.bin} theo \texttt{seed = 42} và dùng chung \texttt{val}/\texttt{test}/\texttt{tokenizer.json} (Bảng~\ref{tab:data-scaling-subsets}).
 
 \begin{table}[t]
 \centering
