@@ -220,7 +220,7 @@ pytest -q tests/test_llama_ablation.py tests/test_generate_script.py
 
 ---
 
-## Phần Thành viên 3 (Quang): Baseline, Đánh giá & Scaling (`src/eval/`, `scripts/`)
+## Baseline, Đánh giá & Scaling (Thành viên 3) (`src/eval/`, `scripts/`)
 
 ### Cấu trúc mã nguồn
 - `src/eval/base.py`: `DatasetBundle` (kiểm tra `meta.json` & `tokenizer_hash`), giao diện `BaseLanguageModel`, hàm `evaluate_model()` tính PPL/BPC và ghi đầy đủ metadata tái lập.
@@ -272,17 +272,33 @@ pytest -q tests/test_llama_ablation.py tests/test_generate_script.py
      ```
    - **Đầu ra:** `results/scaling_<arch>_<version>.json` và biểu đồ `results/scaling_law_<arch>_<version>.png`.
 
-5. **Pipeline đa nền tảng (Windows / Linux / Colab):**
+5. **Phân tích lỗi 3 mô hình trên tập `val` (`ctx=512`, 200 đoạn rải đều):**
+   ```bash
+   python -m scripts.analyze_errors \
+     --data_dir data/processed/v1_bpe8192 \
+     --split val --ctx 512 --num_chunks 200 \
+     --lstm_ckpt results/checkpoints/lstm_l3_h1024_v1_bpe8192_best.pt \
+     --gpt_ckpt results/checkpoints/gpt_main_30m_v1/last.pt \
+     --save_dir results
+   ```
+   - **Đầu ra:** `results/error_analysis_v1_bpe8192_val.{md,json}` và `results/error_analysis_pos_v1_bpe8192_val.png`.
+
+6. **Pipeline đa nền tảng (Windows / Linux / Colab):**
    ```bash
    python -m scripts.run_pipeline --data_dir data/processed/v1_bpe8192 --ctx 512 --run_train_lstm_small --run_eval
    ```
 
-### Kết quả Official trên toàn bộ `val` (`v1_bpe8192`, `ctx=512`)
-Xem chi tiết tại [results/summary_v1_bpe8192_val.md](results/summary_v1_bpe8192_val.md):
+### Kết quả Official trên toàn bộ `val` và `test` (`v1_bpe8192`, `ctx=512`)
+Xem chi tiết tại [results/summary_v1_bpe8192_val.md](results/summary_v1_bpe8192_val.md) và [results/summary_v1_bpe8192_test.md](results/summary_v1_bpe8192_test.md) (`git_dirty: false`, `is_full_split: true`):
 
-| Model | Non-Emb Params | Train Tokens | Eval Tokens | Avg NLL | Perplexity | BPC |
-|---|---|---|---|---|---|---|
-| `ngram_kn_n3` | 5,687,280 | 10,000,000 | 2,775,100 | 4.8865 | 132.49 | 2.0493 |
-| `ngram_kn_n4` | 13,056,157 | 10,000,000 | 2,775,100 | 4.8603 | 129.06 | 2.0383 |
-| `lstm_l2_h256` | 1,051,136 | 24,576,000 | 2,775,100 | 4.2938 | 73.25 | 1.8007 |
-| `lstm_l3_h1024` | 25,180,160 | 49,152,000 | 2,775,100 | 3.8694 | 47.91 | 1.6227 |
+| Model | Non-Emb Params | Train Tokens | Val PPL | **Test PPL** | Val BPC | **Test BPC** |
+|---|---:|---:|---:|---:|---:|---:|
+| `uniform_baseline` | 0 | 0 | 8192.00 | **8192.00** | 3.7790 | **3.7619** |
+| `ngram_kn_n3` | 5,687,280* | 10,000,000 | 132.49 | **131.45** | 2.0493 | **2.0368** |
+| `ngram_kn_n4` | 13,056,157* | 10,000,000 | 129.06 | **129.00** | 2.0383 | **2.0289** |
+| `lstm_l2_h256` | 1,051,136 | 24,576,000 | 73.25 | **72.14** | 1.8007 | **1.7863** |
+| `lstm_l3_h1024` | 25,180,160 | 49,152,000 | 47.91 | **47.16** | 1.6227 | **1.6088** |
+| `gpt_main_30m_tok49M` | 25,174,528 | 49,152,000 | 46.50 | **45.79** | 1.6102 | **1.5965** |
+| **`gpt_main_30m`** | **25,174,528** | **503,513,088** | **16.95** | **16.63** | **1.1869** | **1.1738** |
+
+- **Model Scaling (5 điểm GPT, $D = 20 \times N_{\text{non-emb}}$):** `scale_1m` (219.89) → `scale_3m` (84.44) → `scale_7m` (33.18) → `scale_15m` (21.85) → `main_30m` (16.95), độ dốc Power-law $\alpha_N = 0.2255$ ([results/scaling_gpt_v1_bpe8192.json](results/scaling_gpt_v1_bpe8192.json), [results/scaling_law_gpt_v1_bpe8192.png](results/scaling_law_gpt_v1_bpe8192.png)).

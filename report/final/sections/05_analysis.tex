@@ -3,7 +3,35 @@
 
 \subsection{Khảo sát Mở rộng Mô hình (Model Scaling)}
 \label{sec:analysis-model-scaling}
-\textit{[Thành viên 3 điền kết quả thí nghiệm model scaling trên $4$--$5$ cỡ mô hình Mini-GPT cố định cùng bộ dữ liệu \texttt{v1\_bpe8192}, cùng \texttt{ctx = 512} và tuân theo luật ngân sách $D = 20 \times N_{\text{non-emb}}$ \citep{kaplan-etal-2020-scaling,hoffmann-etal-2022-chinchilla}: bảng thông số từng cấu hình ($N_{\text{non-emb}}$, $D$, steps, val/test loss, PPL), đồ thị log--log loss theo số tham số phi-embedding và nhận xét xu hướng hàm lũy thừa.]}
+Tuân thủ luật ngân sách Chinchilla $D = 20 \times N_{\text{non-emb}}$ \citep{kaplan-etal-2020-scaling,hoffmann-etal-2022-chinchilla}, chúng tôi huấn luyện $5$ cấu hình Mini-GPT tăng đều trên trục log ($1{,}33\text{M} \rightarrow 3{,}15\text{M} \rightarrow 7{,}38\text{M} \rightarrow 14{,}16\text{M} \rightarrow 25{,}17\text{M}$ tham số phi-embedding) trên cùng bộ \texttt{v1\_bpe8192}, cùng ngữ cảnh \texttt{ctx = 512} và cùng cấu hình tối ưu (\texttt{batch} $= 65{,}536$ token, $\text{LR}_{\max} = 6 \times 10^{-4}$, cosine decay về $6 \times 10^{-5}$ đúng cuối từng run). Bảng~\ref{tab:model-scaling} và Hình~\ref{fig:model-scaling} cho thấy Validation Loss giảm đơn điệu từ $5{,}3931$ (\texttt{scale\_1m}, PPL $= 219{,}89$) xuống $2{,}8302$ (\texttt{main\_30m}, PPL $= 16{,}95$). Khớp đường hồi quy hàm lũy thừa $\log_{10} L = -\alpha_N \log_{10} N + c$ trên đủ $5$ điểm thu được hệ số dốc $\alpha_N = 0{,}2255$, bám sát xu hướng tuyến tính trên thang log--log.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Preset} & $N_{\text{non-emb}}$ & \textbf{Tokens ($D$)} & \textbf{Steps} & \textbf{Val Loss} & \textbf{Val PPL} \\
+\midrule
+\texttt{scale\_1m} & 1{,}33M & 26{,}61M & 406 & 5{,}3931 & 219{,}89 \\
+\texttt{scale\_3m} & 3{,}15M & 62{,}98M & 961 & 4{,}4361 & 84{,}44 \\
+\texttt{scale\_7m} & 7{,}38M & 147{,}59M & 2{,}252 & 3{,}5020 & 33{,}18 \\
+\texttt{scale\_15m} & 14{,}16M & 283{,}25M & 4{,}322 & 3{,}0841 & 21{,}85 \\
+\texttt{main\_30m} & 25{,}17M & 503{,}51M & 7{,}683 & \textbf{2{,}8302} & \textbf{16{,}95} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Kết quả $5$ điểm \textit{model scaling} của Mini-GPT trên toàn bộ \texttt{val} (\texttt{ctx = 512}, $D = 20 \times N_{\text{non-emb}}$, chấm trên checkpoint cuối \texttt{last.pt}).}
+\label{tab:model-scaling}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/scaling_law_gpt_v1_bpe8192.png}
+\caption{Đường cong \textit{model scaling} $L(N)$ trên thang log--log qua $5$ cỡ mô hình Mini-GPT ($\alpha_N = 0{,}2255$).}
+\label{fig:model-scaling}
+\end{figure}
 
 \subsection{Khảo sát Mở rộng Dữ liệu (Data Scaling)}
 \label{sec:analysis-data-scaling}
@@ -43,4 +71,36 @@ Top-$p$ ($p=0{,}9$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit
 
 \subsection{Phân tích lỗi và Ví dụ minh họa}
 \label{sec:analysis-errors}
-\textit{[TV1 và TV3 phối hợp phân tích lỗi định lượng theo nhóm token (tên riêng tiếng Việt/nước ngoài, mốc thời gian/số liệu, thực thể hiếm), trực quan hóa ma trận attention (TV3) và chọn $2$--$3$ cặp ví dụ sinh văn bản tiêu biểu (đầu ra tốt vs đầu ra lặp hoặc sai thực tế) để minh họa giới hạn của mô hình $30\text{M}$ tham số.]}
+Phân tích lỗi định lượng và định tính đối chiếu ba mô hình (\texttt{4-gram KN}, \texttt{LSTM 3L$\times$1024}, \texttt{Mini-GPT 30M}) trên $200$ đoạn \texttt{val} rải đều ($102{,}400$ token) chỉ ra ba cơ chế khác biệt cốt lõi:
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Mô hình} & \textbf{1--4} & \textbf{5--16} & \textbf{17--64} & \textbf{65--128} & \textbf{129--256} & \textbf{257--512} \\
+\midrule
+4-gram KN & 5{,}5275 & 4{,}7650 & 4{,}8732 & 4{,}9052 & 4{,}8440 & 4{,}8581 \\
+LSTM (3L$\times$1024) & 4{,}8110 & 4{,}1389 & 3{,}9126 & 3{,}8841 & 3{,}8464 & 3{,}8633 \\
+\textbf{Mini-GPT 30M} & \textbf{4{,}4098} & \textbf{3{,}4979} & \textbf{3{,}1071} & \textbf{2{,}8958} & \textbf{2{,}7835} & \textbf{2{,}7396} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Loss trung bình (nats) theo vị trí token trong cửa sổ \texttt{ctx = 512} trên $200$ đoạn \texttt{val} rải đều ($102{,}400$ token).}
+\label{tab:pos-loss}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/error_analysis_pos_v1_bpe8192_val.png}
+\caption{Cross-Entropy Loss theo vị trí trong ngữ cảnh ($1 \dots 512$): 4-gram đi ngang từ vị trí $5$, LSTM bão hòa quanh $3{,}85$--$3{,}88$ nats từ vị trí $\sim 65$, còn Mini-GPT 30M tiếp tục giảm đều đến cuối đoạn.}
+\label{fig:pos-loss}
+\end{figure}
+
+\begin{enumerate}
+    \item \textbf{Nút thắt ngữ cảnh dài (Bảng~\ref{tab:pos-loss}, Hình~\ref{fig:pos-loss}):} \texttt{4-gram KN} đi ngang từ vị trí thứ $5$ ($\approx 4{,}85$ nats) do cửa sổ cố định $3$ token trước đó. \texttt{LSTM (3L$\times$1024)} giảm mạnh trong $64$ token đầu ($4{,}81 \rightarrow 3{,}91$) nhưng \textbf{bão hòa quanh $3{,}85$--$3{,}88$ nats} từ vị trí $65$ đến $512$ vì giới hạn nén lịch sử vào trạng thái ẩn kích thước cố định. Ngược lại, \texttt{Mini-GPT 30M} giảm loss liên tục tới cuối đoạn ($2{,}7396$ ở dải $257$--$512$, giảm $1{,}67$ nats so với đầu đoạn) nhờ Self-Attention truy cập trực tiếp mọi vị trí trước đó.
+    \item \textbf{Phân tích theo nhóm token và đoạn lỗi điển hình:} Khoảng cách lớn nhất giữa GPT và LSTM nằm ở nhóm \texttt{ascii\_word} (tên riêng nước ngoài, danh pháp khoa học, thông số kỹ thuật: $3{,}03$ vs $4{,}54$ nats, chênh $-1{,}51$ nats). Trong các đoạn liệt kê danh pháp sinh học (\textit{Goeppertia \dots{} Borchs. \& S.Suárez}, chênh $+2{,}96$ nats) hay thông số thiết bị Samsung Galaxy ($+2{,}09$ nats), GPT khớp mẫu lặp lại trong ngữ cảnh dài rất tốt trong khi LSTM nhanh chóng quên tên thực thể ở các câu sau. Ngược lại, các đoạn khó nhất với GPT ($\text{loss} \approx 4{,}07$--$4{,}55$) chủ yếu chứa văn cổ, trích dẫn Hán-Việt hoặc tên nhân vật lịch sử hiếm.
+    \item \textbf{Lỗi đặc trưng khi sinh văn bản:} Với giải mã \textbf{Greedy}, cả ba mô hình đều mắc vòng lặp thoái hóa nặng (\texttt{rep3} đạt $0{,}694$ ở 4-gram, $0{,}742$ ở LSTM và $0{,}887$--$0{,}935$ ở GPT). Chuyển sang \textbf{Nucleus sampling} ($T = 0{,}8, p = 0{,}95$) giảm \texttt{rep3} về gần $0$ ($0{,}000$--$0{,}048$): 4-gram sớm đứt mạch ngữ nghĩa, LSTM dễ trôi sang văn phong hành chính quen thuộc, còn GPT duy trì cú pháp mạch lạc hơn nhưng vẫn mắc lỗi ảo giác sự kiện (\textit{hallucination}, ví dụ: ``\textit{Hà Nội là thủ đô của Singapore, Việt Nam}'') do dung lượng $30\text{M}$ tham số còn nhỏ.
+\end{enumerate}
