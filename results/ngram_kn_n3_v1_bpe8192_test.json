@@ -1,0 +1,29 @@
+{
+  "model_name": "ngram_kn_n3",
+  "data_version": "v1_bpe8192",
+  "split": "test",
+  "tag": "official",
+  "ctx": 512,
+  "is_full_split": true,
+  "total_nll": 13552283.7845,
+  "num_tokens": 2777878,
+  "n_chars": 9599416,
+  "avg_nll": 4.878646,
+  "perplexity": 131.4526,
+  "bpc": 2.036771,
+  "params": {
+    "total_params": 5687280,
+    "non_embedding_params": 5687280
+  },
+  "train_tokens": 10000000,
+  "train_config": {
+    "order": 3,
+    "discount": 0.75,
+    "max_train_tokens": 10000000
+  },
+  "hardware": "cuda:NVIDIA L4",
+  "eval_time_sec": 11.01,
+  "timestamp": "2026-12-06T08:13:51",
+  "git_commit": "de91e9a",
+  "git_dirty": false
+}

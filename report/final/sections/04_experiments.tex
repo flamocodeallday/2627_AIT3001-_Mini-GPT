@@ -49,32 +49,46 @@ Khảo sát cỡ từ vựng $\{4{,}096; 8{,}192; 16{,}384\}$ đối chiếu Hug
 
 \subsection{Thiết lập huấn luyện và Thước đo đánh giá}
 \label{sec:exp-setup}
-Mọi mô hình được huấn luyện và đánh giá trên cùng ngữ cảnh \texttt{block\_size = ctx = 512}. Mô hình Mini-GPT chính ($8$ tầng $\times 512$, $8$ head, $\approx 25{,}2\text{M}$ tham số phi-embedding, $\approx 29{,}6\text{M}$ tổng) được huấn luyện tới $\approx 500\text{M}$ token ($\approx 1{,}9$ epoch); các điểm \textit{scaling} tuân theo luật ngân sách $D = 20 \times N_{\text{non-emb}}$ kèm warmup và cosine decay về \texttt{min\_lr} tại cuối ngân sách \citep{hoffmann-etal-2022-chinchilla}. Hai chỉ số định lượng trên tập \texttt{test} đóng băng ($2{,}777{,}879$ token, $N_{\text{chars}} = 9{,}599{,}416$ ký tự) là:
+Mọi mô hình được huấn luyện và đánh giá trên cùng ngữ cảnh \texttt{block\_size = ctx = 512} của bộ \texttt{v1\_bpe8192} ($V = 8{,}192$, \texttt{eos\_id} $= 256$). Trước khi chấm điểm, khung đánh giá tự động kiểm tra khớp \texttt{tokenizer\_hash} và \texttt{vocab\_size} với \texttt{meta.json}. Chuỗi token đánh giá được cắt thành các đoạn liên tiếp không chồng lấn độ dài $C = 512$, đặt lại trạng thái ẩn/ngữ cảnh ở đầu mỗi đoạn cho cả LSTM và GPT, và cộng dồn tổng Negative Log-Likelihood (\texttt{reduction="sum"}) kể cả phần đuôi $< 512$ token. Quy mô mô hình được đối chiếu theo số tham số phi-embedding ($N_{\text{non-emb}}$, loại bỏ Token Embedding và Positional Embedding, có tính weight tying) theo quy ước \citet{kaplan-etal-2020-scaling}.
+
+Hai chỉ số định lượng trên tập \texttt{val} ($2{,}775{,}100$ token mục tiêu, $N_{\text{chars}} = 9{,}546{,}939$) và tập \texttt{test} đóng băng ($2{,}777{,}878$ token mục tiêu, $N_{\text{chars}} = 9{,}599{,}416$ ký tự) là:
 \begin{equation}
     \text{PPL} = \exp\left(\frac{\text{NLL}}{N_{\text{tokens}}}\right), \quad
     \text{BPC} = \frac{\text{NLL}}{N_{\text{chars}} \cdot \ln 2}.
 \end{equation}
-\textit{[TV2 và TV3 điền thêm thông số phần cứng GPU Colab Pro, batch size hiệu dụng, learning rate đỉnh/cuối, optimizer AdamW ($\beta_1, \beta_2$, weight decay, grad clip), precision (\texttt{bf16}/\texttt{fp16}) và thời gian huấn luyện thực tế của từng mô hình.]}
+
+Mô hình Mini-GPT chính ($8$ tầng $\times 512$, $8$ head, $25{,}17\text{M}$ tham số phi-embedding, $29{,}63\text{M}$ tổng) và các điểm \textit{model scaling} dùng chung siêu tham số huấn luyện trên Google Colab Pro: batch hiệu dụng $65{,}536$ token/step (\texttt{batch\_size = 32}, \texttt{grad\_accum = 4}), AdamW ($\beta_1 = 0{,}9$, $\beta_2 = 0{,}95$, \texttt{weight\_decay = 0.1}, \texttt{grad\_clip = 1.0}), warmup $3\%$ và cosine decay từ $6 \times 10^{-4}$ về $6 \times 10^{-5}$ đúng tại cuối ngân sách $D = 20 \times N_{\text{non-emb}}$ \citep{hoffmann-etal-2022-chinchilla}, độ chính xác hỗn hợp \texttt{bf16}. Cụ thể, \texttt{scale\_1m/3m/7m} được huấn luyện trên Tesla T4 ($5{,}3$ / $21{,}7$ / $92{,}7$ phút), \texttt{scale\_15m} trên T4 ($\approx 2$ giờ) nối tiếp L4 ($47{,}5$ phút), và \texttt{gpt\_main\_30m} trên NVIDIA L4 ($2{,}98$ giờ, $7{,}683$ bước, $503{,}51\text{M}$ token, $\approx 1{,}91$ epoch, thông lượng $\approx 47{,}000$ tok/s). Các baseline gồm Uniform, Interpolated Kneser-Ney $3/4$-gram (fit $10\text{M}$ token \texttt{train}), và hai mô hình LSTM tự cài đặt cell (\texttt{2L$\times$256} và \texttt{3L$\times$1024}, $25{,}18\text{M}$ non-emb, train trên T4/L4). Tập \texttt{test} được đóng băng hoàn toàn trong suốt quá trình phát triển và chỉ chạy đánh giá duy nhất một lần sau khi chốt mô hình (NVIDIA L4, tổng thời gian chấm cả $7$ cấu hình $\approx 2{,}8$ phút).
 
 \subsection{Kết quả so sánh chính với Baseline}
 \label{sec:exp-main-results}
-Bảng~\ref{tab:main-results} tổng hợp hiệu năng giữa hai mô hình cơ sở ($n$-gram, LSTM) và Mini-GPT chính trên cùng bộ \texttt{v1\_bpe8192/test.bin} với ngữ cảnh \texttt{ctx = 512}.
+Bảng~\ref{tab:main-results} tổng hợp hiệu năng chính thức của các mô hình cơ sở và Mini-GPT chính trên toàn bộ \texttt{val} ($2{,}775{,}100$ token) và \texttt{test} đóng băng ($2{,}777{,}878$ token) ở ngữ cảnh \texttt{ctx = 512}.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{1.6pt}
-\begin{tabular}{@{}lrrrr@{}}
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
-\textbf{Mô hình} & \textbf{Params} & \textbf{Val PPL} & \textbf{Test PPL} & \textbf{BPC} \\
+\textbf{Mô hình} & \textbf{Total} & \textbf{Non-Emb} & \textbf{Train Tok} & \textbf{Val PPL} & \textbf{Test PPL} & \textbf{Val BPC} & \textbf{Test BPC} \\
 \midrule
-$n$-gram ($n=3/5$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
-LSTM (tự cài) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
-Mini-GPT (8L$\times$512) & 29{,}6M & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} \\
+Uniform Baseline & 0 & 0 & 0 & 8192{,}00 & 8192{,}00 & 3{,}7790 & 3{,}7619 \\
+Interpolated KN 3-gram & 5{,}69M* & 5{,}69M* & 10{,}00M & 132{,}49 & 131{,}45 & 2{,}0493 & 2{,}0368 \\
+Interpolated KN 4-gram & 13{,}06M* & 13{,}06M* & 10{,}00M & 129{,}06 & 129{,}00 & 2{,}0383 & 2{,}0289 \\
+\midrule
+LSTM (2L$\times$256) & 3{,}15M & 1{,}05M & 24{,}58M & 73{,}25 & 72{,}14 & 1{,}8007 & 1{,}7863 \\
+LSTM (3L$\times$1024) & 33{,}57M & 25{,}18M & 49{,}15M & 47{,}91 & 47{,}16 & 1{,}6227 & 1{,}6088 \\
+\midrule
+Mini-GPT 30M (mốc 49M) & 29{,}63M & 25{,}17M & 49{,}15M & 46{,}50 & 45{,}79 & 1{,}6102 & 1{,}5965 \\
+\textbf{Mini-GPT 30M (8L$\times$512)} & \textbf{29{,}63M} & \textbf{25{,}17M} & \textbf{503{,}51M} & \textbf{16{,}95} & \textbf{16{,}63} & \textbf{1{,}1869} & \textbf{1{,}1738} \\
 \bottomrule
 \end{tabular}
-\caption{So sánh kết quả chính trên tập kiểm thử đóng băng \texttt{v1\_bpe8192/test.bin} ở \texttt{ctx = 512} (\textit{TV2/TV3 điền số liệu thật}).}
+\caption{So sánh kết quả chính trên toàn bộ tập \texttt{val} và tập kiểm thử đóng băng \texttt{v1\_bpe8192/test.bin} ở \texttt{ctx = 512}. (*) Với $n$-gram là số $n$-gram duy nhất trong bảng đếm. Hai dòng \texttt{LSTM (3L$\times$1024)} và \texttt{Mini-GPT 30M (mốc 49M)} được đối chiếu công bằng ở cùng $\approx 25{,}18\text{M}$ tham số phi-embedding và cùng $49{,}15\text{M}$ token huấn luyện.}
 \label{tab:main-results}
-\end{table}
+\end{table*}
 
-\textit{[TV2 và TV3 bổ sung nhận xét đối chiếu tốc độ hội tụ, mức giảm Perplexity/BPC của Mini-GPT so với $n$-gram và LSTM cùng cỡ trên ngữ cảnh $512$.]}
+Từ Bảng~\ref{tab:main-results}, có thể rút ra bốn nhận xét chính:
+\begin{enumerate}
+    \item \textbf{Bước nhảy hiệu năng rõ rệt qua từng thế hệ mô hình:} Từ mốc đoán đều \texttt{Uniform} ($\text{Test PPL} = 8192{,}00$, $\text{BPC} = 3{,}7619$), Interpolated Kneser-Ney 4-gram hạ Test PPL xuống $129{,}00$ ($\text{BPC} = 2{,}0289$). Sang mạng nơ-ron hồi quy tự cài đặt, \texttt{LSTM (2L$\times$256)} đạt $72{,}14$ và \texttt{LSTM (3L$\times$1024)} đạt $47{,}16$ ($\text{BPC} = 1{,}6088$). Mô hình chính \texttt{Mini-GPT 30M} đạt \textbf{Test PPL $= 16{,}63$} (\textbf{Test BPC $= 1{,}1738$}), giảm $2{,}84\times$ ($-64{,}7\%$) so với LSTM lớn nhất và $7{,}76\times$ ($-87{,}1\%$) so với 4-gram.
+    \item \textbf{Khả năng tổng quát hóa ổn định:} Ở cả $7$ mô hình, Test PPL bám rất sát và thấp hơn nhẹ so với Val PPL (với \texttt{Mini-GPT 30M}: $16{,}95 \rightarrow 16{,}63$, chênh $-0{,}32$ PPL hay $-0{,}0187$ nats), khẳng định không có hiện tượng quá khớp vào tập \texttt{val} hay rò rỉ dữ liệu.
+    \item \textbf{So sánh công bằng cùng kích thước và cùng dữ liệu ($49{,}15\text{M}$ token):} Do LSTM phải duyệt tuần tự $512$ bước thời gian nên tốc độ huấn luyện chỉ đạt $\approx 5{,}100$ tok/s trên T4. Khi đối chiếu tại cùng mốc $49{,}152{,}000$ token ở quy mô tương đương ($\approx 25{,}18\text{M}$ non-emb), dù mới qua $9{,}8\%$ lịch cosine decay (LR vẫn gần đỉnh $6 \times 10^{-4}$), \texttt{Mini-GPT 30M (mốc 49M)} đã vượt \texttt{LSTM (3L$\times$1024)} trên cả \texttt{val} ($46{,}50$ vs $47{,}91$) lẫn \texttt{test} ($45{,}79$ vs $47{,}16$), đồng thời đạt thông lượng huấn luyện cao hơn gần $10\times$.
+    \item \textbf{Hiệu quả sử dụng tham số:} Điểm scaling \texttt{scale\_7m} chỉ với $7{,}38\text{M}$ tham số phi-embedding (nhỏ hơn $3{,}4\times$ so với \texttt{LSTM 3L$\times$1024}) đã đạt Val PPL $= 33{,}18$, minh chứng Self-Attention tận dụng dung lượng tham số vượt trội cơ chế trạng thái ẩn tuần tự.
+\end{enumerate}

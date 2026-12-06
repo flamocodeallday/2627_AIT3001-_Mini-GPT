@@ -1,0 +1,39 @@
+{
+  "model_name": "lstm_l2_h256",
+  "data_version": "v1_bpe8192",
+  "split": "test",
+  "tag": "official",
+  "ctx": 512,
+  "is_full_split": true,
+  "total_nll": 11885475.9946,
+  "num_tokens": 2777878,
+  "n_chars": 9599416,
+  "avg_nll": 4.278617,
+  "perplexity": 72.1406,
+  "bpc": 1.786267,
+  "params": {
+    "total_params": 3148288,
+    "non_embedding_params": 1051136
+  },
+  "train_tokens": 24576000,
+  "train_config": {
+    "model_name": "lstm_l2_h256",
+    "preset": "small",
+    "num_layers": 2,
+    "hidden_dim": 256,
+    "dropout": 0.2,
+    "ctx": 512,
+    "batch_size": 16,
+    "grad_accum": 1,
+    "lr": 0.003,
+    "min_lr": 0.00030000000000000003,
+    "warmup_steps": 150,
+    "max_steps": 3000,
+    "seed": 42
+  },
+  "hardware": "cuda:NVIDIA L4",
+  "eval_time_sec": 20.83,
+  "timestamp": "2026-12-06T08:15:44",
+  "git_commit": "de91e9a",
+  "git_dirty": false
+}
