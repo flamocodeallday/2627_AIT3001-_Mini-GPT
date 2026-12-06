@@ -1,0 +1,40 @@
+% ===== TV2 (Phạm Quang Minh): Ablation kiến trúc =====
+% Được \input từ sections/05_analysis.tex, dưới \paragraph{Ablation kiến trúc (TV2).}
+% Số liệu: results/run_ablation_7m/ (eval chính thức toàn bộ val = Cell 7 của run_ablation_log_20261204.ipynb).
+\providecommand{\tbd}{\textit{[TBD]}}
+Các dòng LLM hiện đại như LLaMA \citep{touvron-etal-2023-llama} thay ba thành phần của khối GPT-2. Nhóm cài cả ba thành phần, mỗi thành phần ứng với một cờ riêng trong \texttt{GPTConfig}:
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+    \item \textbf{RoPE} \citep{su-etal-2021-roformer} (\texttt{pos\_type}): bỏ bảng nhúng vị trí $P$ và xoay từng cặp chiều của $Q$ và $K$ (không xoay $V$) một góc $m\,\theta_i$ tại vị trí $m$. Khi đó tích $\langle R_m q, R_n k \rangle$ chỉ phụ thuộc khoảng cách $m - n$, tức attention nhìn \emph{vị trí tương đối}. RoPE không có tham số học.
+    \item \textbf{RMSNorm} \citep{zhang-sennrich-2019-root} (\texttt{norm\_type}): $y = x / \sqrt{\mathrm{mean}(x^2) + \epsilon} \odot g$. RMSNorm bỏ bước trừ trung bình và bias so với LayerNorm. Vì mô hình gốc đã không dùng bias, số tham số giữ nguyên.
+    \item \textbf{SwiGLU} \citep{shazeer-2020-glu} (\texttt{mlp\_type}): $W_2\big(\mathrm{SiLU}(W_g u) \odot W_1 u\big)$. Tầng này có ba ma trận thay vì hai, nên chiều ẩn được hạ từ $4C$ xuống $\approx 8C/3$, làm tròn lên bội số của $32$ ($864$ ở $C = 320$), để số tham số gần như không đổi ($+0{,}8\%$).
+\end{itemize}
+Giá trị mặc định của ba cờ tái tạo đúng từng bit mô hình gốc (có unit test kiểm), nên mỗi thành phần bật/tắt được độc lập. Nhóm chạy hai biến thể so với baseline: \emph{chỉ RoPE}, và \emph{khối LLaMA} bật cả ba thành phần. Hai biến thể cho kết quả gần như trùng nhau, nghĩa là RMSNorm và SwiGLU gộp lại không thêm được gì trên nền RoPE. Vì vậy nhóm không chạy riêng từng thành phần RMSNorm và SwiGLU, để dành ngân sách cho các thí nghiệm khác.
+
+\paragraph{Phương thức đánh giá.}
+Để chạy được nhiều biến thể trong ngân sách, ablation dùng cỡ \texttt{scale\_7m} ($6$ tầng $\times 320$) thay vì mô hình $30\text{M}$. Mọi run giữ cố định dữ liệu, tokenizer, ngữ cảnh $512$, batch $65{,}536$ token, lịch LR và \texttt{seed = 42}. Ngân sách được cố định theo \emph{số token} ($147{,}59\text{M}$, tức $2{,}252$ bước) thay vì theo $20 \times N$, vì SwiGLU làm $N$ lệch nhẹ. Baseline được huấn luyện lại cùng đợt với các biến thể: cùng một GPU NVIDIA L4, cùng commit mã nguồn, chạy nối tiếp, không \texttt{torch.compile}. Thước đo chính là $\Delta\text{NLL}$ so với baseline trên toàn bộ \texttt{val} ($2{,}775{,}100$ token, bộ chấm chính thức, \texttt{ctx = 512}), quy đổi ra $\%$ PPL. Nhóm báo thêm thông lượng huấn luyện (tok/s), vì RoPE và SwiGLU tốn thêm phép tính. Cấu hình baseline đã được huấn luyện ba lần với cùng seed, ở ba điều kiện khác nhau (T4; L4; L4 có \texttt{--compile}), cho NLL lần lượt $3{,}5020$, $3{,}5008$ và $3{,}5028$. Độ dao động tối đa $0{,}0020$ nats vì vậy đến từ phần cứng và phép tính số, không phải từ kiến trúc, và nhóm dùng nó làm \emph{ngưỡng nhiễu}. Vì chỉ có một seed, nhóm quy ước chênh lệch $|\Delta\text{NLL}| < 0{,}01$ nats ($\approx 1\%$ PPL, gấp $5$ lần ngưỡng nhiễu) là \emph{chưa đủ để kết luận}.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Biến thể} & $N_{\text{non-emb}}$ & \textbf{NLL} & \textbf{PPL} & $\Delta$\textbf{NLL} & \textbf{tok/s} \\
+\midrule
+Baseline (GPT-2)  & 7{,}38M & 3{,}5008 & 33{,}14 & ---              & 99{,}3k \\
+\midrule
++ RoPE            & 7{,}38M & 3{,}3578 & 28{,}73 & $\mathbf{-0{,}1430}$ & 89{,}4k \\
+\midrule
+LLaMA (cả ba)     & 7{,}44M & \textbf{3{,}3575} & \textbf{28{,}72} & $\mathbf{-0{,}1433}$ & 78{,}8k \\
+\bottomrule
+\end{tabular}
+\caption{Ablation kiến trúc ở cỡ \texttt{scale\_7m} ($147{,}59\text{M}$ token, $1$ seed, cùng một GPU NVIDIA L4, không \texttt{--compile}), đánh giá trên toàn bộ \texttt{val} ở \texttt{ctx = 512}. $\Delta$NLL $< 0$ nghĩa là tốt hơn baseline; ngưỡng nhiễu đo được là $0{,}0020$ nats. Tok/s là trung bình cả run, gồm cả thời gian eval định kỳ.}
+\label{tab:ablation-arch}
+\end{table}
+
+\paragraph{Kết quả và nhận xét.}
+Bảng~\ref{tab:ablation-arch} cho ba nhận xét. \textit{(1) Ảnh hưởng chính đến từ RoPE.} Chỉ riêng việc thay nhúng vị trí học được bằng RoPE đã giảm NLL $0{,}1430$ nats (PPL $33{,}14 \rightarrow 28{,}73$, tức $-13{,}3\%$; BPC $1{,}4681 \rightarrow 1{,}4082$). Mức này lớn hơn ngưỡng nhiễu khoảng $70$ lần, dù biến thể RoPE có \emph{ít} tham số hơn baseline ($0{,}16\text{M}$ của bảng $P$ bị bỏ đi). Một cách giải thích hợp lý: với RoPE, quan hệ ``cách nhau $k$ token'' được mã hóa sẵn và dùng chung cho mọi vị trí, trong khi bảng $P$ phải học riêng từng vị trí trong $512$ vị trí từ chỉ $148\text{M}$ token. Tuy vậy, thí nghiệm này chưa kiểm chứng trực tiếp giả thuyết đó. \textit{(2) RMSNorm và SwiGLU không cộng thêm được gì đo được.} Khối LLaMA đầy đủ chỉ tốt hơn RoPE đơn lẻ $0{,}0003$ nats, nằm trong ngưỡng nhiễu. Ở quy mô $7\text{M}$ và $148\text{M}$ token, hai thành phần này gộp lại không đem lợi ích về loss. \textit{(3) Cải thiện có giá về tốc độ.} RoPE giảm thông lượng $10\%$ ($99{,}3\text{k} \rightarrow 89{,}4\text{k}$ tok/s) vì phải xoay $Q, K$ ở mỗi tầng. Khối LLaMA giảm $21\%$ ($78{,}8\text{k}$ tok/s) vì có thêm ma trận cổng của SwiGLU, trong khi loss không tốt hơn RoPE. Với ngân sách tính theo thời gian GPU, RoPE đơn lẻ là lựa chọn hiệu quả nhất trong ba biến thể. Do RMSNorm và SwiGLU chỉ được đo cùng nhau, thí nghiệm chưa phân biệt được trường hợp cả hai đều trung tính với trường hợp một cái giúp ích còn cái kia làm giảm và hai tác động triệt tiêu nhau.
+
+\paragraph{Hạn chế và hướng mở rộng.}
+Kết quả chỉ dựa trên một seed và một cỡ mô hình nhỏ ($7\text{M}$, $148\text{M}$ token). \citet{narang-etal-2021-transformer} cho thấy nhiều cải tiến kiến trúc Transformer không giữ được lợi ích khi đổi quy mô hoặc cách cài đặt, nên kết luận ở đây chưa thể suy rộng sang mô hình lớn hơn. Các hướng kiểm chứng tự nhiên là: chạy riêng từng thành phần RMSNorm và SwiGLU; lặp lại với nhiều seed để có khoảng tin cậy; huấn luyện lại mô hình $30\text{M}$ với RoPE để xem mức $-13\%$ PPL còn giữ được ở quy mô lớn hơn không; và đánh giá ở ngữ cảnh dài hơn ngữ cảnh huấn luyện, là điểm mà vị trí tương đối được kỳ vọng có ưu thế.

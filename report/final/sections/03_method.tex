@@ -1,6 +1,15 @@
 \section{Phương pháp (Method)}
 \label{sec:method}
 
+\paragraph{Tổng quan quy trình.}
+Hệ thống gồm ba giai đoạn nối tiếp, mỗi giai đoạn giao tiếp với giai đoạn sau qua một ``hợp đồng'' dữ liệu cố định (\texttt{.bin} \texttt{uint16} kèm \texttt{meta.json} và \texttt{tokenizer\_hash}):
+\begin{enumerate}
+\setlength{\itemsep}{1pt}
+    \item \textbf{Dữ liệu (Mục~\ref{sec:method-data}):} Wikipedia tiếng Việt trên Hugging Face được làm sạch, lọc, khử trùng lặp và chia tập, sau đó huấn luyện bộ tách từ BPE tự cài đặt rồi đóng gói. Nhóm phát hành hai phiên bản. Bản \texttt{v0\_byte} (tách theo byte, $V = 257$, $10/1/1\text{ MB}$) được phát hành sớm để mã GPT, các baseline và bộ chấm điểm viết và kiểm thử song song khi BPE chưa xong; mọi số đo trên \texttt{v0} được gắn cờ \texttt{debug} và không đưa vào báo cáo. Bản \texttt{v1\_bpe8192} là dữ liệu chính thức cho mọi kết quả.
+    \item \textbf{Mô hình (Mục~\ref{sec:method-gpt}):} cài đặt Mini-GPT, kiểm thử từng mô-đun, rồi huấn luyện mô hình chính trên \texttt{v1\_bpe8192}.
+    \item \textbf{Thực nghiệm (Mục~\ref{sec:method-baselines}, \ref{sec:method-design}):} so sánh với $n$-gram và LSTM, mở rộng theo mô hình và dữ liệu, và ablation kiến trúc, tất cả trên cùng giao thức đánh giá.
+\end{enumerate}
+
 \subsection{Tiền xử lý dữ liệu và Bộ tách từ \texttt{CustomBPE}}
 \label{sec:method-data}
 Để bảo đảm công bằng tuyệt đối cho toàn bộ các mô hình trong nghiên cứu, mọi thực nghiệm đều sử dụng chung một quy trình xử lý dữ liệu dạng luồng (\textit{streaming}) theo thứ tự bất biến: \textit{chuẩn hóa $\rightarrow$ lọc chất lượng $\rightarrow$ khử trùng lặp $\rightarrow$ chia tập $\rightarrow$ huấn luyện tokenizer (chỉ trên tập \texttt{train}) $\rightarrow$ đóng gói nhị phân}.
@@ -11,13 +20,13 @@ Bộ tách từ Byte-level Regex-BPE (\texttt{CustomBPE}) được tự cài đ�
 
 \subsection{Kiến trúc Mini-GPT và Huấn luyện}
 \label{sec:method-gpt}
-\textit{[Thành viên 2 điền chi tiết mô hình Transformer decoder tự cài đặt \citep{vaswani-etal-2017-attention,radford-etal-2019-language}: nhúng token kết hợp nhúng vị trí học được (\textit{weight tying} với lớp tuyến tính đầu ra), kiến trúc pre-LayerNorm gồm các khối \texttt{CausalSelfAttention} (tính ma trận $Q, K, V$, áp mặt nạ nhân quả tam giác trên), \texttt{MLP} với kích hoạt GELU, cấu hình chính $8\text{ tầng} \times 512$, $8$ head ($\approx 25{,}2\text{M}$ tham số phi-embedding; $\approx 29{,}6\text{M}$ tổng). Trình bày thêm các cờ mở rộng phục vụ ablation: RoPE, RMSNorm và SwiGLU, cùng quy trình huấn luyện \texttt{memmap}, lịch learning rate warmup + cosine decay và 4 chiến lược giải mã khi sinh văn bản (greedy, temperature, top-$k$, top-$p$).]}
-
-% TODO (TV2): Bổ sung hình minh họa kiến trúc Mini-GPT (figs/gpt_architecture.pdf) tại đây.
+\input{sections/03b_method_gpt}
 
 \subsection{Các mô hình cơ sở (Baselines)}
 \label{sec:method-baselines}
 \textit{[Thành viên 3 điền mô tả kỹ thuật hai mô hình cơ sở trên cùng từ vựng \texttt{v1\_bpe8192} và cùng giao thức đánh giá \texttt{nll(token\_ids, ctx)} với \texttt{ctx = 512}: (i) Mô hình \texttt{NGramLM} tự cài đặt đếm tần suất từ \texttt{train.bin} kèm làm mịn Laplace / Kneser--Ney và quy ước đếm số tham số hữu hiệu; (ii) Mô hình \texttt{LSTMLM} tự viết cell (cổng $i_t, f_t, o_t, g_t$) đối chiếu độ chính xác theo từng bước với \texttt{torch.nn.LSTM} và ghép kích thước tương đương nhóm mô hình nhỏ.]}
+
+\input{sections/03c_method_design}
 
 \subsection{Phân định phần tự cài đặt và sử dụng công cụ AI}
 \label{sec:method-impl-split}

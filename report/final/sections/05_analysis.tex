@@ -14,7 +14,7 @@ Bổ sung song song cho \textit{model scaling}, thí nghiệm \textit{data scali
 \subsection{Nghiên cứu Cắt bỏ (Ablation Studies)}
 \label{sec:analysis-ablation}
 \paragraph{Ablation kiến trúc (TV2).}
-\textit{[Điền kết quả bật/tắt các thành phần hiện đại (RoPE thay positional embedding học được, RMSNorm thay LayerNorm, SwiGLU thay GELU MLP, so sánh độ sâu vs độ rộng) trên cùng ngân sách huấn luyện cố định.]}
+\input{sections/05b_ablation_arch}
 
 \paragraph{Ablation kích thước từ vựng (TV1/TV2).}
 \textit{[So sánh các mô hình cùng ngân sách compute huấn luyện trên \texttt{v1\_bpe4096}, \texttt{v1\_bpe8192} và \texttt{v1\_bpe16384}. Vì các mô hình dùng tokenizer khác nhau nên phép so sánh bắt buộc sử dụng thước đo bất biến theo tokenizer là Bits-Per-Character (BPC) trên cùng văn bản sạch \texttt{test}.]}
