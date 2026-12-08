@@ -1,0 +1,70 @@
+{
+  "model_name": "ds_scale7m_frac0.10",
+  "data_version": "v1_bpe8192",
+  "split": "val",
+  "tag": "official",
+  "ctx": 512,
+  "is_full_split": true,
+  "total_nll": 9849551.6332,
+  "num_tokens": 2775100,
+  "n_chars": 9546585,
+  "avg_nll": 3.54926,
+  "perplexity": 34.7876,
+  "bpc": 1.48848,
+  "params": {
+    "total_params": 10162240,
+    "non_embedding_params": 7376960
+  },
+  "train_tokens": 147587072,
+  "train_config": {
+    "run_id": "ds_scale7m_frac0.10",
+    "config": {
+      "model": {
+        "preset": "scale_7m",
+        "block_size": 512,
+        "dropout": 0.0
+      },
+      "data": {
+        "dir": "/content/data/v1_bpe8192_frac0.10"
+      },
+      "train": {
+        "batch_size": 32,
+        "grad_accum_steps": 4,
+        "tokens_per_param": 20,
+        "max_lr": 0.0006,
+        "min_lr": 6e-05,
+        "warmup_frac": 0.03,
+        "weight_decay": 0.1,
+        "betas": [
+          0.9,
+          0.95
+        ],
+        "grad_clip": 1.0,
+        "seed": 42
+      },
+      "eval": {
+        "interval": 250,
+        "iters": 40,
+        "batch_size": 32
+      },
+      "log": {
+        "interval": 20,
+        "ckpt_interval": 250,
+        "sample_prompt": "Việt Nam là"
+      }
+    },
+    "budget": {
+      "tokens_per_step": 65536,
+      "total_steps": 2252,
+      "warmup_steps": 67,
+      "total_tokens": 147587072,
+      "non_embedding_params": 7376960
+    },
+    "tokens_seen": 147587072
+  },
+  "hardware": "cuda:NVIDIA L4",
+  "eval_time_sec": 17.16,
+  "timestamp": "2026-12-05T04:15:43",
+  "git_commit": "270294d",
+  "git_dirty": false
+}

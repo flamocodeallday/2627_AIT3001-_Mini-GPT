@@ -1,0 +1,81 @@
+{
+  "unit": "token",
+  "lowercase": true,
+  "distinct_ns": [
+    1,
+    2,
+    3
+  ],
+  "rep_ns": [
+    2,
+    3,
+    4
+  ],
+  "n_total_samples": 200,
+  "strategies": [
+    {
+      "strategy": "gpt_main_greedy",
+      "n_samples": 20,
+      "n_empty": 0,
+      "avg_units": 200.0,
+      "avg_chars": 767.3,
+      "mean_distinct_1": 0.12450000000000001,
+      "corpus_distinct_1": 0.07675,
+      "mean_distinct_2": 0.14472361809045226,
+      "corpus_distinct_2": 0.1271356783919598,
+      "mean_distinct_3": 0.15732323232323234,
+      "corpus_distinct_3": 0.15,
+      "mean_rep_2": 0.8552763819095478,
+      "mean_rep_3": 0.8426767676767677,
+      "mean_rep_4": 0.8335025380710659
+    },
+    {
+      "strategy": "gpt_main_temperature",
+      "n_samples": 60,
+      "n_empty": 0,
+      "avg_units": 200.93333333333334,
+      "avg_chars": 751.5166666666667,
+      "mean_distinct_1": 0.4869361858780231,
+      "corpus_distinct_1": 0.14656602521566026,
+      "mean_distinct_2": 0.7175770084149177,
+      "corpus_distinct_2": 0.5463487829276426,
+      "mean_distinct_3": 0.816422444366536,
+      "corpus_distinct_3": 0.7542727882037533,
+      "mean_rep_2": 0.28242299158508233,
+      "mean_rep_3": 0.18357755563346406,
+      "mean_rep_4": 0.1302852737009855
+    },
+    {
+      "strategy": "gpt_main_top_k",
+      "n_samples": 60,
+      "n_empty": 0,
+      "avg_units": 201.01666666666668,
+      "avg_chars": 764.1166666666667,
+      "mean_distinct_1": 0.513369759085477,
+      "corpus_distinct_1": 0.14708564795622253,
+      "mean_distinct_2": 0.7721529882461826,
+      "corpus_distinct_2": 0.5902008165986168,
+      "mean_distinct_3": 0.8642154619762187,
+      "corpus_distinct_3": 0.8127460011724311,
+      "mean_rep_2": 0.2278470117538173,
+      "mean_rep_3": 0.1357845380237813,
+      "mean_rep_4": 0.08766559468494968
+    },
+    {
+      "strategy": "gpt_main_top_p",
+      "n_samples": 60,
+      "n_empty": 0,
+      "avg_units": 201.31666666666666,
+      "avg_chars": 765.3166666666667,
+      "mean_distinct_1": 0.6018099153986254,
+      "corpus_distinct_1": 0.16764632833843862,
+      "mean_distinct_2": 0.8555488147212837,
+      "corpus_distinct_2": 0.6657791829603128,
+      "mean_distinct_3": 0.9331466521994717,
+      "corpus_distinct_3": 0.8836023078852747,
+      "mean_rep_2": 0.1444511852787162,
+      "mean_rep_3": 0.06685334780052836,
+      "mean_rep_4": 0.03432675854601792
+    }
+  ]
+}

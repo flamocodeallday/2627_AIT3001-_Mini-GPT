@@ -1,0 +1,81 @@
+{
+  "unit": "word",
+  "lowercase": true,
+  "distinct_ns": [
+    1,
+    2,
+    3
+  ],
+  "rep_ns": [
+    2,
+    3,
+    4
+  ],
+  "n_total_samples": 200,
+  "strategies": [
+    {
+      "strategy": "gpt_main_greedy",
+      "n_samples": 20,
+      "n_empty": 0,
+      "avg_units": 188.55,
+      "avg_chars": 767.3,
+      "mean_distinct_1": 0.120198865626611,
+      "corpus_distinct_1": 0.07610713338636967,
+      "mean_distinct_2": 0.14287630221455133,
+      "corpus_distinct_2": 0.1292988536390296,
+      "mean_distinct_3": 0.15577749705643146,
+      "corpus_distinct_3": 0.14982578397212543,
+      "mean_rep_2": 0.8571236977854486,
+      "mean_rep_3": 0.8442225029435685,
+      "mean_rep_4": 0.8355372384045012
+    },
+    {
+      "strategy": "gpt_main_temperature",
+      "n_samples": 60,
+      "n_empty": 0,
+      "avg_units": 185.41666666666666,
+      "avg_chars": 751.5166666666667,
+      "mean_distinct_1": 0.46391527045891456,
+      "corpus_distinct_1": 0.11487640449438202,
+      "mean_distinct_2": 0.7163369388766611,
+      "corpus_distinct_2": 0.5352914595571622,
+      "mean_distinct_3": 0.8179696471280534,
+      "corpus_distinct_3": 0.7601090413448433,
+      "mean_rep_2": 0.283663061123339,
+      "mean_rep_3": 0.1820303528719466,
+      "mean_rep_4": 0.1254127306076897
+    },
+    {
+      "strategy": "gpt_main_top_k",
+      "n_samples": 60,
+      "n_empty": 0,
+      "avg_units": 186.96666666666667,
+      "avg_chars": 764.1166666666667,
+      "mean_distinct_1": 0.4891245438793816,
+      "corpus_distinct_1": 0.11936174006061687,
+      "mean_distinct_2": 0.7702391375636384,
+      "corpus_distinct_2": 0.5797633984585051,
+      "mean_distinct_3": 0.8659597640677124,
+      "corpus_distinct_3": 0.8169039466570553,
+      "mean_rep_2": 0.2297608624363617,
+      "mean_rep_3": 0.1340402359322877,
+      "mean_rep_4": 0.08464565085600809
+    },
+    {
+      "strategy": "gpt_main_top_p",
+      "n_samples": 60,
+      "n_empty": 0,
+      "avg_units": 186.93333333333334,
+      "avg_chars": 765.3166666666667,
+      "mean_distinct_1": 0.5724147179946963,
+      "corpus_distinct_1": 0.1341833095577746,
+      "mean_distinct_2": 0.8522122818631398,
+      "corpus_distinct_2": 0.6470957332377196,
+      "mean_distinct_3": 0.9347109621047083,
+      "corpus_distinct_3": 0.8850937274693583,
+      "mean_rep_2": 0.14778771813686023,
+      "mean_rep_3": 0.06528903789529172,
+      "mean_rep_4": 0.032059652432773554
+    }
+  ]
+}

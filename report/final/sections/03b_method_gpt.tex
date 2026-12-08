@@ -1,0 +1,105 @@
+% ===== TV2 (Phạm Quang Minh): Kiến trúc Mini-GPT và Huấn luyện =====
+% Được \input từ sections/03_method.tex, bên trong \subsection{Kiến trúc Mini-GPT và Huấn luyện}.
+
+Mini-GPT là Transformer chỉ gồm khối giải mã (\textit{decoder-only}) dựng theo các cơ chế của bài báo gốc \citep{vaswani-etal-2017-attention} và cách tổ chức khối của GPT-2 \citep{radford-etal-2019-language}. Cấu trúc mã nguồn (\texttt{GPTConfig}, \texttt{CausalSelfAttention}, \texttt{MLP}, \texttt{Block}, \texttt{GPT}) tham khảo dự án mở nanoGPT \citep{karpathy-2022-nanogpt}, còn toàn bộ phần lõi (attention, khối, vòng huấn luyện, giải mã) do nhóm tự viết, không dùng \texttt{nn.MultiheadAttention}, \texttt{nn.TransformerDecoderLayer} hay \texttt{F.scaled\_dot\_product\_attention} (Hình~\ref{fig:gpt-arch}).
+
+\paragraph{Luồng tính toán.}
+Với chuỗi token $x_{1:T}$ ($T \le 512$), biểu diễn đầu vào là tổng nhúng token và nhúng vị trí học được, $h_0 = E[x_t] + P[t]$ với $E \in \mathbb{R}^{V \times C}$, $P \in \mathbb{R}^{512 \times C}$. Mỗi khối $\ell = 1..L$ dùng kiến trúc \textit{pre-norm}: chuẩn hóa đầu vào của từng tầng con rồi cộng đầu ra vào dòng phần dư (\textit{residual stream}):
+\begin{align}
+    h'_\ell &= h_{\ell-1} + \mathrm{MHA}\big(\mathrm{LN}(h_{\ell-1})\big), \\
+    h_\ell  &= h'_\ell + \mathrm{MLP}\big(\mathrm{LN}(h'_\ell)\big).
+\end{align}
+Mỗi head của tầng attention chiếu $Q, K, V \in \mathbb{R}^{T \times d_h}$ ($d_h = C/H = 64$) và tính
+\begin{equation}
+    \mathrm{Attn}(Q,K,V) = \mathrm{softmax}\!\Big(\frac{QK^{\top}}{\sqrt{d_h}} + M\Big)V,
+\end{equation}
+trong đó mặt nạ nhân quả $M_{ij} = 0$ nếu $j \le i$ và $-\infty$ nếu ngược lại, nên vị trí $i$ chỉ nhìn được các token đứng trước. Đầu ra của $H$ head được ghép lại rồi chiếu qua $W_O$. Tầng MLP áp dụng độc lập trên từng vị trí: $\mathrm{MLP}(u) = W_2\,\mathrm{GELU}(W_1 u)$ với chiều ẩn $4C$. Sau $L$ khối, mô hình chuẩn hóa lần cuối và nhân với ma trận nhúng đã chuyển vị để ra logit: $P_\theta(x_{t+1} \mid x_{\le t}) = \mathrm{softmax}\big(\mathrm{LN}(h_L)\,E^{\top}\big)$. Hàm \texttt{forward} trả logit tại \emph{mọi} vị trí, vì vậy một lượt tính cho $T$ mục tiêu huấn luyện song song, và khung đánh giá chung dùng lại chính giao diện này để tính NLL.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize, node distance=3.2mm,
+  box/.style={draw, rounded corners=2pt, minimum width=40mm, minimum height=5.6mm, align=center, fill=#1},
+  box/.default=white,
+  arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  add/.style={draw, circle, inner sep=0pt, minimum size=3.8mm, fill=white},
+  note/.style={font=\scriptsize\itshape, text=black!70, align=left}
+]
+\node[box] (in) {Chuỗi token $x_{1:T}$, $T \le 512$};
+\node[box=blue!8, above=of in] (emb) {Token Embedding $E \in \mathbb{R}^{V \times C}$};
+\node[add, above=of emb] (add0) {$+$};
+\node[box=blue!8, minimum width=17mm, right=5mm of add0] (pos) {Pos.\ Emb.\ $P$};
+\node[box=gray!12, above=6mm of add0] (ln1) {LayerNorm};
+\node[box=orange!15, above=of ln1] (att) {Masked Multi-Head Attention\\[-1pt] $H = 8$, $d_h = 64$};
+\node[add, above=of att] (add1) {$+$};
+\node[box=gray!12, above=of add1] (ln2) {LayerNorm};
+\node[box=green!12, above=of ln2] (mlp) {MLP: $C \to 4C \to C$ (GELU)};
+\node[add, above=of mlp] (add2) {$+$};
+\node[box=gray!12, above=7mm of add2] (lnf) {LayerNorm cuối};
+\node[box=blue!8, above=of lnf] (head) {Linear $E^{\top}$ (weight tying)};
+\node[box, above=of head] (out) {softmax $\Rightarrow P_\theta(x_{t+1} \mid x_{\le t})$};
+
+\coordinate (r1) at ($(add0)!0.5!(ln1)$);
+\coordinate (r2) at ($(add1)!0.5!(ln2)$);
+\draw[arr] (in) -- (emb);
+\draw[arr] (emb) -- (add0);
+\draw[arr] (pos) -- (add0);
+\draw[arr] (add0) -- (ln1);
+\draw[arr] (ln1) -- (att);
+\draw[arr] (att) -- (add1);
+\draw[arr] (add1) -- (ln2);
+\draw[arr] (ln2) -- (mlp);
+\draw[arr] (mlp) -- (add2);
+\draw[arr] (add2) -- (lnf);
+\draw[arr] (lnf) -- (head);
+\draw[arr] (head) -- (out);
+\draw[arr] (r1) -- ++(-24mm,0) coordinate (r1l) |- (add1);
+\draw[arr] (r2) -- ++(-24mm,0) coordinate (r2l) |- (add2);
+
+\node[draw, dashed, rounded corners=3pt, inner sep=2.2mm,
+      fit=(r1l)(ln1)(att)(add1)(ln2)(mlp)(add2)] (blk) {};
+\node[anchor=south east, font=\scriptsize\bfseries] at (blk.north east) {$\times\, L = 8$ khối (pre-norm)};
+
+\node[note, right=2mm of ln1]  {\textrightarrow{} RMSNorm};
+\node[note, right=2mm of att]  {\textrightarrow{} RoPE xoay $Q, K$\\[-1pt]\phantom{\textrightarrow{}} (bỏ bảng $P$)};
+\node[note, right=2mm of mlp]  {\textrightarrow{} SwiGLU};
+\end{tikzpicture}%
+}
+\caption{Kiến trúc Mini-GPT chính ($8$ khối $\times$ $C = 512$, $V = 8{,}192$, ngữ cảnh $512$). Dòng phần dư đi thẳng qua mỗi khối, LayerNorm đặt ở đầu vào từng tầng con. Chữ nghiêng bên phải là các thành phần thay thế được bật/tắt độc lập trong ablation (Mục~\ref{sec:analysis-ablation}).}
+\label{fig:gpt-arch}
+\end{figure}
+
+\paragraph{Các lựa chọn thiết kế.}
+\textit{(i) Pre-norm} thay cho post-norm của bản gốc giữ gradient ổn định ở các tầng đầu và giảm phụ thuộc vào warmup \citep{xiong-etal-2020-layer}. \textit{(ii) Weight tying} \citep{press-wolf-2017-using}: lớp đầu ra dùng chung ma trận $E$ với lớp nhúng, tiết kiệm $V \cdot C = 4{,}19\text{M}$ tham số ($\approx 14\%$ mô hình chính) và buộc biểu diễn của một token ở phía vào và phía ra trùng nhau. \textit{(iii) Khởi tạo} $\mathcal{N}(0; 0{,}02)$ cho mọi ma trận, riêng hai phép chiếu ghi vào dòng phần dư ($W_O$ và $W_2$) dùng độ lệch chuẩn chia thêm $\sqrt{2L}$ như GPT-2, để phương sai phần dư không tăng theo độ sâu. Nhờ đó loss tại bước $0$ xấp xỉ $\ln V = 9{,}01$, đúng với một mô hình đoán đều. \textit{(iv)} Các lớp tuyến tính không dùng bias và \texttt{dropout = 0}: mô hình chính chỉ duyệt $\approx 1{,}9$ epoch, và thí nghiệm \textit{data scaling} (Mục~\ref{sec:analysis-data-scaling}) cho thấy mức lặp này nằm trong vùng an toàn.
+
+\paragraph{Cấu hình và lý do không dò lưới siêu tham số.}
+Ràng buộc gốc là ngân sách tính toán: một GPU NVIDIA L4 trong khoảng $3$ giờ. Theo luật $D = 20 \times N_{\text{non-emb}}$ \citep{hoffmann-etal-2022-chinchilla} và thông lượng đo được ($\approx 47{,}000$ tok/s), ngân sách này tương ứng $N_{\text{non-emb}} \approx 25\text{M}$ ($D \approx 504\text{M}$ token), tức tổng $\approx 30\text{M}$ tham số. Với $N$ đã cố định, \citet{kaplan-etal-2020-scaling} cho thấy loss chỉ đổi vài phần trăm khi tỷ lệ sâu/rộng thay đổi trong một khoảng rộng, nên nhóm không cần thử từng hình dạng. Nhóm giữ $d_h = 64$ như GPT-2/GPT-3 và chọn $8$ tầng $\times 512$ ($d_{\text{model}}/n_{\text{layer}} = 64$). Bộ siêu tham số tối ưu lấy theo GPT-3 cỡ nhỏ \citep{brown-etal-2020-language}: AdamW $\beta = (0{,}9;\,0{,}95)$, weight decay $0{,}1$, cắt gradient ở $1{,}0$, $\text{LR}_{\max} = 6 \times 10^{-4}$, cosine decay về $10\%$. Toàn bộ thang \textit{model scaling} dùng chung bộ siêu tham số này, chỉ thay đổi $(L, C, H)$ với $d_h = 64$ cố định (Bảng~\ref{tab:gpt-config}).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Preset} & $L$ & $C$ & $H$ & \textbf{FFN} & $N_{\text{non-emb}}$ & \textbf{Tổng} \\
+\midrule
+\texttt{scale\_1m}  & 3 & 192 & 3 &   768 &  1{,}33M &  3{,}00M \\
+\texttt{scale\_3m}  & 4 & 256 & 4 & 1{,}024 &  3{,}15M &  5{,}38M \\
+\texttt{scale\_7m}  & 6 & 320 & 5 & 1{,}280 &  7{,}38M & 10{,}16M \\
+\texttt{scale\_15m} & 8 & 384 & 6 & 1{,}536 & 14{,}16M & 17{,}50M \\
+\textbf{\texttt{main\_30m}} & \textbf{8} & \textbf{512} & \textbf{8} & \textbf{2{,}048} & \textbf{25{,}17M} & \textbf{29{,}63M} \\
+\bottomrule
+\end{tabular}
+\caption{Các cấu hình Mini-GPT ($d_h = 64$, $V = 8{,}192$, ngữ cảnh $512$, weight tying). Tổng tham số gồm nhúng token và nhúng vị trí; số liệu khớp với công thức đóng \texttt{estimate\_params} và được kiểm bằng unit test.}
+\label{tab:gpt-config}
+\end{table}
+
+\paragraph{Vòng huấn luyện.}
+Dữ liệu \texttt{train.bin} được ánh xạ bộ nhớ (\texttt{np.memmap}), không nạp toàn bộ vào RAM. Mỗi mẫu là một cửa sổ $513$ token lấy ngẫu nhiên, với $y$ là $x$ dịch một vị trí; cửa sổ được phép vắt qua token \texttt{eos} để mô hình học rằng sau \texttt{eos} là một tài liệu mới. Tích lũy gradient $4$ micro-batch $\times 32$ chuỗi cho $65{,}536$ token mỗi bước tối ưu. Weight decay chỉ áp lên tham số từ $2$ chiều trở lên (ma trận chiếu, nhúng); bias và hệ số chuẩn hóa được miễn \citep{loshchilov-hutter-2019-decoupled}. Learning rate tăng tuyến tính trong $3\%$ số bước đầu, rồi giảm theo cosine về $\text{LR}_{\min}$ đúng tại cuối ngân sách $D$ của từng run. Tính toán dùng \texttt{bf16} autocast (\texttt{fp16} kèm \texttt{GradScaler} trên T4). Checkpoint được lưu mỗi $250$ bước và có thể \texttt{resume} khi Colab ngắt phiên. Ngoài ra có checkpoint mốc tại $49{,}15\text{M}$ token để so sánh với LSTM ở cùng lượng dữ liệu. Mô hình chính hoàn tất $7{,}683$ bước ($503{,}5\text{M}$ token) trong $2{,}98$ giờ trên L4 (chi tiết ở Mục~\ref{sec:exp-setup}).
+
+\paragraph{Sinh văn bản.}
+Hàm \texttt{generate} giữ $512$ token cuối làm ngữ cảnh, lấy logit ở vị trí cuối và chọn token kế tiếp theo một trong bốn chiến lược tự cài đặt: greedy, temperature, top-$k$ và top-$p$ \citep{holtzman-etal-2020-curious}.
+
+\paragraph{Kiểm chứng và tái lập.}
+Mỗi mô-đun có unit test riêng: attention tự viết khớp với \texttt{F.scaled\_dot\_product\_attention}; thay đổi token tương lai không làm đổi logit quá khứ (kiểm mặt nạ nhân quả); \texttt{count\_params} khớp công thức đóng; loss ban đầu $\approx \ln V$. Mỗi run ghi lại cấu hình, commit git, cờ \texttt{dirty}, \texttt{tokenizer\_hash} và GPU. Mã nguồn, cấu hình và kết quả được công khai tại \url{https://github.com/flamocodeallday/2627_AIT3001-_Mini-GPT}; mọi thí nghiệm trong báo cáo chạy lại được bằng một lệnh \texttt{python -m src.train.train --config <yaml>}.
