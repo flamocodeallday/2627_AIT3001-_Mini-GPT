@@ -5,11 +5,10 @@
 \label{sec:analysis-model-scaling}
 Tuân thủ luật ngân sách Chinchilla $D = 20 \times N_{\text{non-emb}}$ \citep{kaplan-etal-2020-scaling,hoffmann-etal-2022-chinchilla}, chúng tôi huấn luyện $5$ cấu hình Mini-GPT tăng đều trên trục log ($1{,}33\text{M} \rightarrow 3{,}15\text{M} \rightarrow 7{,}38\text{M} \rightarrow 14{,}16\text{M} \rightarrow 25{,}17\text{M}$ tham số phi-embedding) trên cùng bộ \texttt{v1\_bpe8192}, cùng ngữ cảnh \texttt{ctx = 512} và cùng cấu hình tối ưu (\texttt{batch} $= 65{,}536$ token, $\text{LR}_{\max} = 6 \times 10^{-4}$, cosine decay về $6 \times 10^{-5}$ đúng cuối từng run). Bảng~\ref{tab:model-scaling} và Hình~\ref{fig:model-scaling} cho thấy Validation Loss giảm đơn điệu từ $5{,}3931$ (\texttt{scale\_1m}, PPL $= 219{,}89$) xuống $2{,}8302$ (\texttt{main\_30m}, PPL $= 16{,}95$). Khớp đường hồi quy hàm lũy thừa $\log_{10} L = -\alpha_N \log_{10} N + c$ trên đủ $5$ điểm thu được hệ số dốc $\alpha_N = 0{,}2255$, bám sát xu hướng tuyến tính trên thang log--log.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.0pt}
-\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
 \textbf{Preset} & $N_{\text{non-emb}}$ & \textbf{Tokens ($D$)} & \textbf{Steps} & \textbf{Val Loss} & \textbf{Val PPL} \\
@@ -20,15 +19,14 @@ Tuân thủ luật ngân sách Chinchilla $D = 20 \times N_{\text{non-emb}}$ \ci
 \texttt{scale\_15m} & 14{,}16M & 283{,}25M & 4{,}322 & 3{,}0841 & 21{,}85 \\
 \texttt{main\_30m} & 25{,}17M & 503{,}51M & 7{,}683 & \textbf{2{,}8302} & \textbf{16{,}95} \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \caption{Kết quả $5$ điểm \textit{model scaling} của Mini-GPT trên toàn bộ \texttt{val} (\texttt{ctx = 512}, $D = 20 \times N_{\text{non-emb}}$, chấm trên checkpoint cuối \texttt{last.pt}).}
 \label{tab:model-scaling}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\columnwidth]{figures/scaling_law_gpt_v1_bpe8192.png}
+\includegraphics[width=0.95\columnwidth]{figures/scaling_law_gpt_v1_bpe8192.png}
 \caption{Đường cong \textit{model scaling} $L(N)$ trên thang log--log qua $5$ cỡ mô hình Mini-GPT ($\alpha_N = 0{,}2255$).}
 \label{fig:model-scaling}
 \end{figure}
@@ -73,28 +71,26 @@ Top-$p$ ($p=0{,}9$) & \textit{[TBD]} & \textit{[TBD]} & \textit{[TBD]} & \textit
 \label{sec:analysis-errors}
 Phân tích lỗi định lượng và định tính đối chiếu ba mô hình (\texttt{4-gram KN}, \texttt{LSTM 3L$\times$1024}, \texttt{Mini-GPT 30M}) trên $200$ đoạn \texttt{val} rải đều ($102{,}400$ token) chỉ ra ba cơ chế khác biệt cốt lõi:
 
-\begin{table}[t]
+\begin{table}[htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2.8pt}
-\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{2.2pt}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 \textbf{Mô hình} & \textbf{1--4} & \textbf{5--16} & \textbf{17--64} & \textbf{65--128} & \textbf{129--256} & \textbf{257--512} \\
 \midrule
 4-gram KN & 5{,}5275 & 4{,}7650 & 4{,}8732 & 4{,}9052 & 4{,}8440 & 4{,}8581 \\
 LSTM (3L$\times$1024) & 4{,}8110 & 4{,}1389 & 3{,}9126 & 3{,}8841 & 3{,}8464 & 3{,}8633 \\
-\textbf{Mini-GPT 30M} & \textbf{4{,}4098} & \textbf{3{,}4979} & \textbf{3{,}1071} & \textbf{2{,}8958} & \textbf{2{,}7835} & \textbf{2{,}7396} \\
+\textbf{GPT 30M} & \textbf{4{,}4098} & \textbf{3{,}4979} & \textbf{3{,}1071} & \textbf{2{,}8958} & \textbf{2{,}7835} & \textbf{2{,}7396} \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \caption{Loss trung bình (nats) theo vị trí token trong cửa sổ \texttt{ctx = 512} trên $200$ đoạn \texttt{val} rải đều ($102{,}400$ token).}
 \label{tab:pos-loss}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=\columnwidth]{figures/error_analysis_pos_v1_bpe8192_val.png}
+\includegraphics[width=0.95\columnwidth]{figures/error_analysis_pos_v1_bpe8192_val.png}
 \caption{Cross-Entropy Loss theo vị trí trong ngữ cảnh ($1 \dots 512$): 4-gram đi ngang từ vị trí $5$, LSTM bão hòa quanh $3{,}85$--$3{,}88$ nats từ vị trí $\sim 65$, còn Mini-GPT 30M tiếp tục giảm đều đến cuối đoạn.}
 \label{fig:pos-loss}
 \end{figure}
