@@ -29,7 +29,7 @@ def _load_uint16_memmap(bin_path: str) -> np.ndarray:
 
 
 class DatasetBundle:
-    """Đọc dữ liệu nhị phân uint16 (.bin) và kiểm tra metadata/hash chuẩn theo Hợp đồng v0."""
+    """Đọc dữ liệu nhị phân uint16 (.bin) và đối chiếu metadata từ meta.json."""
 
     def __init__(self, data_dir: str):
         self.data_dir = data_dir
@@ -86,6 +86,53 @@ class BaseLanguageModel(ABC):
     def count_params(self) -> Dict[str, int]:
         """Trả về thông tin số tham số của mô hình."""
         return {"total_params": 0, "non_embedding_params": 0}
+
+
+def chunked_causal_nll(
+    model: Any,
+    token_ids: np.ndarray,
+    vocab_size: int,
+    ctx: int,
+    batch_size: int,
+    device: Any,
+) -> Tuple[float, int]:
+    """Đánh giá NLL theo từng đoạn không chồng lấn độ dài `ctx`, cộng gộp cả phần đuôi < `ctx`."""
+    import torch
+    import torch.nn.functional as F
+
+    model.eval()
+    n = len(token_ids)
+    if n <= 1:
+        return 0.0, 0
+
+    def _eval_batch(xb_arr: np.ndarray, yb_arr: np.ndarray) -> Tuple[float, int]:
+        xb = torch.from_numpy(xb_arr).to(device)
+        yb = torch.from_numpy(yb_arr).to(device)
+        logits = model(xb)[0]
+        loss_sum = F.cross_entropy(logits.reshape(-1, vocab_size), yb.reshape(-1), reduction="sum")
+        return float(loss_sum.item()), int(yb.numel())
+
+    total_nll = 0.0
+    total_tokens = 0
+    num_chunks = (n - 1) // ctx
+    usable = num_chunks * ctx
+
+    if num_chunks > 0:
+        x_all = token_ids[:usable].astype(np.int64).reshape(num_chunks, ctx)
+        y_all = token_ids[1 : usable + 1].astype(np.int64).reshape(num_chunks, ctx)
+        for start in range(0, num_chunks, batch_size):
+            nll_val, n_tok = _eval_batch(x_all[start : start + batch_size], y_all[start : start + batch_size])
+            total_nll += nll_val
+            total_tokens += n_tok
+
+    if usable < n - 1:
+        xr = token_ids[usable : n - 1].astype(np.int64)[None, :]
+        yr = token_ids[usable + 1 : n].astype(np.int64)[None, :]
+        nll_val, n_tok = _eval_batch(xr, yr)
+        total_nll += nll_val
+        total_tokens += n_tok
+
+    return total_nll, total_tokens
 
 
 class UniformLM(BaseLanguageModel):
@@ -164,9 +211,8 @@ def evaluate_model(
     train_config: Optional[Dict[str, Any]] = None,
 ) -> EvalMetrics:
     """
-    Hàm đánh giá thống nhất theo Hợp đồng giao diện v0.
-    Tự động kiểm tra tokenizer_hash, gắn nhãn 'debug' cho v0_byte hoặc tập con,
-    và ghi đầy đủ metadata tái lập (hyperparams, train_tokens, hardware, git_commit + dirty).
+    Chấm điểm thống nhất một mô hình trên split chỉ định: kiểm tra vocab_size/tokenizer_hash,
+    tính NLL/PPL/BPC, gắn nhãn debug/official và lưu metadata tái lập.
     """
     if model.vocab_size != dataset.vocab_size:
         raise ValueError(

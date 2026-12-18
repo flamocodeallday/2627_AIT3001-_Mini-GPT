@@ -77,16 +77,7 @@ def ngram_chunk_losses(
                 hist = tuple(row_x[start_idx : t + 1])
 
             target = row_y[t]
-            key = hist + (target,)
-            prob = cache.get(key)
-            if prob is None:
-                eff_level = min(len(hist) + 1, ngram.order)
-                prob = ngram._kn_prob(
-                    hist, target, level=eff_level, is_highest=(eff_level == ngram.order)
-                )
-                prob = max(prob, 1e-12)
-                if len(cache) < 500_000:
-                    cache[key] = prob
+            prob = ngram.cached_prob(hist, target, cache)
             losses[b, t] = -math.log(prob)
 
     return losses
@@ -444,7 +435,7 @@ def export_error_analysis_md(report: Dict[str, Any], out_md: str):
 
 def run_error_analysis(args):
     if args.split == "test":
-        raise ValueError("Tập test đang đóng băng đến Ngày 5! Chỉ chạy analyze_errors trên split='val'.")
+        raise ValueError("Tập test đang bị đóng băng! Chỉ chạy analyze_errors trên split='val'.")
 
     ds = DatasetBundle(args.data_dir)
     val_tokens = ds.get_split_tokens(args.split)

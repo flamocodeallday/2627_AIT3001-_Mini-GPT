@@ -6,10 +6,7 @@ from .base import BaseLanguageModel
 
 
 class NGramLM(BaseLanguageModel):
-    """
-    Mô hình ngôn ngữ N-gram tự cài đặt hoàn toàn với Interpolated Kneser-Ney Smoothing
-    (theo Jurafsky & Martin, SLP3, Chương 3 & Phụ lục C).
-    """
+    """Mô hình N-gram sử dụng làm mịn Interpolated Kneser-Ney."""
 
     def __init__(
         self,
@@ -20,7 +17,7 @@ class NGramLM(BaseLanguageModel):
         name: Optional[str] = None,
     ):
         if order < 1:
-            raise ValueError("Bậc n-gram (order) phải >= 1")
+            raise ValueError("order phải >= 1")
         super().__init__(
             name=name or f"ngram_kn_n{order}",
             vocab_size=vocab_size,
@@ -29,24 +26,17 @@ class NGramLM(BaseLanguageModel):
         self.order = order
         self.discount = discount
 
-        # Lưu đếm cho từng bậc k = 1 .. order
-        # ngram_counts[k][tuple_of_k_tokens] = count
         self.ngram_counts: Dict[int, Counter] = {k: Counter() for k in range(1, order + 1)}
-        # context_totals[k][prefix_of_k_minus_1_tokens] = tổng số lần prefix xuất hiện
         self.context_totals: Dict[int, Counter] = {k: Counter() for k in range(2, order + 1)}
-        # context_unique_next[k][prefix] = số loại token khác nhau đi sau prefix (cho trọng số lambda)
         self.context_unique_next: Dict[int, Counter] = {k: Counter() for k in range(2, order + 1)}
 
-        # Các cấu trúc phục vụ Kneser-Ney Continuation Probability cho các bậc thấp (k < order)
-        # unique_preceding[k][ngram_of_k] = số loại token đứng ngay trước ngram_of_k
+        # Continuation stats cho các bậc k < order (đếm theo tiền tố khác nhau đứng trước suffix)
         self.unique_preceding: Dict[int, Dict[Tuple[int, ...], set]] = {
             k: defaultdict(set) for k in range(1, order)
         }
-        # unique_preceding_context[k][prefix_of_k_minus_1] = tổng số cặp (w_prev, ngram) duy nhất
         self.continuation_context_totals: Dict[int, Counter] = {
             k: Counter() for k in range(2, order)
         }
-        # continuation_unique_next[k][prefix] = số loại token w có c_cont(prefix, w) > 0
         self.continuation_unique_next: Dict[int, Counter] = {
             k: Counter() for k in range(2, order)
         }
@@ -55,12 +45,12 @@ class NGramLM(BaseLanguageModel):
         self.is_fitted: bool = False
 
     def fit(self, train_tokens: np.ndarray, max_train_tokens: Optional[int] = None) -> "NGramLM":
-        """Huấn luyện đếm tần suất n-gram từ mảng token_ids (uint16), tối ưu bằng NumPy cho k <= 4."""
+        """Đếm tần suất n-gram từ token_ids uint16; dùng uint64 bit-packing khi k <= 4."""
         tokens = train_tokens[:max_train_tokens] if max_train_tokens else train_tokens
         tokens_arr = np.asarray(tokens, dtype=np.uint64)
         n_tok = len(tokens_arr)
         if n_tok < self.order:
-            raise ValueError("Chuỗi huấn luyện ngắn hơn bậc n-gram!")
+            raise ValueError("Chuỗi huấn luyện ngắn hơn bậc n-gram")
 
         self.train_tokens = int(n_tok)
         self.train_config = {
@@ -69,11 +59,10 @@ class NGramLM(BaseLanguageModel):
             "max_train_tokens": int(max_train_tokens) if max_train_tokens is not None else None,
         }
 
-        # 1. Đếm tần suất cho tất cả các bậc 1 .. order
-        # Dùng bit-packing uint64 + np.unique cho k <= 4 (mỗi token <= 65535 chiếm 16 bit)
         for k in range(1, self.order + 1):
             counts_k = self.ngram_counts[k]
             if k <= 4 and self.vocab_size <= 65536:
+                # Nhồi k token (16-bit mỗi token) vào một khóa uint64 để đếm nhanh bằng np.unique
                 packed = tokens_arr[: n_tok - k + 1].copy()
                 for offset in range(1, k):
                     packed = (packed << np.uint64(16)) | tokens_arr[offset : n_tok - k + 1 + offset]
@@ -90,7 +79,6 @@ class NGramLM(BaseLanguageModel):
 
         self.total_unigram_tokens = sum(self.ngram_counts[1].values())
 
-        # 2. Tính thống kê ngữ cảnh và tập tiền tố duy nhất cho Kneser-Ney
         for k in range(2, self.order + 1):
             ctx_tot = self.context_totals[k]
             ctx_uniq = self.context_unique_next[k]
@@ -98,11 +86,7 @@ class NGramLM(BaseLanguageModel):
                 prefix = ng[:-1]
                 ctx_tot[prefix] += cnt
                 ctx_uniq[prefix] += 1
-
-                # Phục vụ xác suất continuation cho bậc (k - 1)
-                suffix = ng[1:]
-                prev_tok = ng[0]
-                self.unique_preceding[k - 1][suffix].add(prev_tok)
+                self.unique_preceding[k - 1][ng[1:]].add(ng[0])
 
         for k in range(2, self.order):
             cont_tot = self.continuation_context_totals[k]
@@ -121,18 +105,14 @@ class NGramLM(BaseLanguageModel):
 
     def _kn_prob(self, history: Tuple[int, ...], word: int, level: int, is_highest: bool) -> float:
         """Tính đệ quy xác suất Interpolated Kneser-Ney P_KN(word | history) ở bậc `level`."""
-        # Bậc cơ sở (unigram, level == 1)
         if level == 1:
             if self.order == 1 or self.total_bigram_types == 0:
-                # Add-1 smoothing nếu chỉ dùng mô hình 1-gram
                 cnt = self.ngram_counts[1].get((word,), 0)
                 return (cnt + 1.0) / (self.total_unigram_tokens + self.vocab_size)
-            else:
-                # P_continuation(w) = |{w_{i-1} : c(w_{i-1}, w) > 0}| / |{(w_{j-1}, w_j) : c > 0}|
-                # Trộn với phân phối đều nhỏ (1e-4) để bảo đảm mọi token OOV đều có P > 0
-                cont_cnt = len(self.unique_preceding[1].get((word,), ()))
-                p_cont = cont_cnt / max(self.total_bigram_types, 1)
-                return (1.0 - 1e-4) * p_cont + 1e-4 * (1.0 / self.vocab_size)
+            cont_cnt = len(self.unique_preceding[1].get((word,), ()))
+            p_cont = cont_cnt / max(self.total_bigram_types, 1)
+            # Trộn 1e-4 uniform để mọi token OOV luôn có xác suất > 0
+            return (1.0 - 1e-4) * p_cont + 1e-4 * (1.0 / self.vocab_size)
 
         prefix = history[-(level - 1) :]
         ngram = prefix + (word,)
@@ -142,13 +122,12 @@ class NGramLM(BaseLanguageModel):
             c_prefix = self.context_totals[level].get(prefix, 0)
             n_unique_next = self.context_unique_next[level].get(prefix, 0)
         else:
-            # Với các bậc trung gian (1 < level < order), Kneser-Ney dùng continuation counts
+            # Các bậc trung gian (1 < level < order) dùng continuation count thay cho tần suất thô
             c_ngram = len(self.unique_preceding[level].get(ngram, ()))
             c_prefix = self.continuation_context_totals[level].get(prefix, 0)
             n_unique_next = self.continuation_unique_next[level].get(prefix, 0)
 
         lower_prob = self._kn_prob(history, word, level - 1, is_highest=False)
-
         if c_prefix == 0:
             return lower_prob
 
@@ -157,9 +136,9 @@ class NGramLM(BaseLanguageModel):
         return discounted + lam * lower_prob
 
     def next_token_probs(self, context_ids: List[int]) -> np.ndarray:
-        """Trả về phân phối xác suất trên toàn bộ vocab_size cho token tiếp theo."""
+        """Trả về phân phối xác suất trên toàn vocab cho token tiếp theo."""
         if not self.is_fitted:
-            raise RuntimeError("Mô hình chưa được huấn luyện. Hãy gọi fit() trước!")
+            raise RuntimeError("Mô hình chưa được fit.")
 
         hist = tuple(context_ids[-(self.order - 1) :]) if self.order > 1 else ()
         effective_level = min(len(hist) + 1, self.order)
@@ -168,7 +147,6 @@ class NGramLM(BaseLanguageModel):
         for w in range(self.vocab_size):
             probs[w] = self._kn_prob(hist, w, level=effective_level, is_highest=(effective_level == self.order))
 
-        # Chuẩn hóa nhẹ tránh sai số dấu phẩy động
         probs_sum = probs.sum()
         if probs_sum > 0:
             probs /= probs_sum
@@ -176,13 +154,30 @@ class NGramLM(BaseLanguageModel):
             probs.fill(1.0 / self.vocab_size)
         return probs
 
-    def nll(self, token_ids: np.ndarray, ctx: int = 256) -> Tuple[float, int]:
-        """
-        Tính tổng Negative Log-Likelihood (nats) trên chuỗi token_ids.
-        Tham số ctx được giữ đồng nhất chữ ký giao diện (n-gram dùng tối đa order-1 token trước đó).
-        """
+    def cached_prob(
+        self,
+        history: Tuple[int, ...],
+        word: int,
+        cache: Dict[Tuple[int, ...], float],
+        max_cache_size: int = 500_000,
+    ) -> float:
+        """Tra cứu hoặc tính Kneser-Ney probability kèm cache cho chuỗi ngữ cảnh lặp lại."""
+        key = history + (word,)
+        prob = cache.get(key)
+        if prob is None:
+            eff_level = min(len(history) + 1, self.order)
+            prob = max(
+                self._kn_prob(history, word, level=eff_level, is_highest=(eff_level == self.order)),
+                1e-12,
+            )
+            if len(cache) < max_cache_size:
+                cache[key] = prob
+        return prob
+
+    def nll(self, token_ids: np.ndarray, ctx: int = 512) -> Tuple[float, int]:
+        """Tính tổng NLL (nats) trên chuỗi token_ids (n-gram dùng tối đa order - 1 token liền trước)."""
         if not self.is_fitted:
-            raise RuntimeError("Mô hình chưa được huấn luyện. Hãy gọi fit() trước!")
+            raise RuntimeError("Mô hình chưa được fit.")
 
         tokens = token_ids.tolist()
         n = len(tokens)
@@ -190,26 +185,12 @@ class NGramLM(BaseLanguageModel):
             return 0.0, 0
 
         total_nll = 0.0
-        # Cache xác suất cho các ngữ cảnh lặp lại để tăng tốc độ đánh giá trên tập val/test
         cache: Dict[Tuple[int, ...], float] = {}
 
         for i in range(1, n):
             start_idx = max(0, i - (self.order - 1)) if self.order > 1 else i
             hist = tuple(tokens[start_idx:i])
-            target = tokens[i]
-            key = hist + (target,)
-
-            prob = cache.get(key)
-            if prob is None:
-                effective_level = len(hist) + 1
-                prob = self._kn_prob(
-                    hist, target, level=effective_level, is_highest=(effective_level == self.order)
-                )
-                prob = max(prob, 1e-12)
-                if len(cache) < 500_000:
-                    cache[key] = prob
-
-            total_nll -= math.log(prob)
+            total_nll -= math.log(self.cached_prob(hist, tokens[i], cache))
 
         return float(total_nll), int(n - 1)
 
