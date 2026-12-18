@@ -220,76 +220,55 @@ pytest -q tests/test_llama_ablation.py tests/test_generate_script.py
 
 ---
 
-## Baseline, Đánh giá & Scaling (Thành viên 3) (`src/eval/`, `scripts/`)
+## Baseline, Đánh giá & Scaling (Thành viên 3)
 
-### Cấu trúc mã nguồn
-- `src/eval/base.py`: `DatasetBundle` (kiểm tra `meta.json` & `tokenizer_hash`), giao diện `BaseLanguageModel`, hàm `evaluate_model()` tính PPL/BPC và ghi đầy đủ metadata tái lập.
-- `src/eval/ngram.py`: `NGramLM` tự cài đặt Interpolated Kneser-Ney (tối ưu đếm bằng NumPy).
-- `src/eval/lstm.py`: `CustomLSTMCell` và `LSTMLM` tự cài đặt từ đầu (không dùng `nn.LSTM`/`nn.LSTMCell`).
-- `src/eval/gpt_adapter.py`: `GPTAdapter` bọc mô hình GPT của TV2 vào `BaseLanguageModel`.
-- `docs/eval_protocol.md`: Quy chuẩn đánh giá, quy ước đếm tham số và luật ngân sách scaling.
+Phân công (phần AI dựng, phần tự làm) và những gì rút ra khi làm: [`docs/ai_usage/role3_eval.md`](docs/ai_usage/role3_eval.md). Quy chuẩn đánh giá, đếm tham số (Kaplan et al., 2020) và luật ngân sách scaling: [`docs/eval_protocol.md`](docs/eval_protocol.md).
 
-### Cách chạy & File đầu ra
+### Link tải Checkpoint đã huấn luyện (External Storage — đã mở quyền Xem cho người có link)
 
-1. **Chạy unit test (chạy được trên clone sạch không cần `data/`):**
-   ```bash
-   pytest -q
-   ```
+| Mô hình | File checkpoint | Non-Emb Params | Train Tokens | Link tải (Google Drive) |
+|---|---|---:|---:|---|
+| **Mini-GPT 30M (chính)** | `checkpoints/gpt_main_30m_v1/last.pt` | 25,174,528 | 503,513,088 | `[TODO: Dán link Drive gpt_main_30m_v1/last.pt]` |
+| Mini-GPT 30M (mốc 49M) | `checkpoints/gpt_main_30m_v1/ckpt_tok49M.pt` | 25,174,528 | 49,152,000 | `[TODO: Dán link Drive gpt_main_30m_v1/ckpt_tok49M.pt]` |
+| LSTM lớn (`3L×1024`) | `results/checkpoints/lstm_l3_h1024_v1_bpe8192_best.pt` | 25,180,160 | 49,152,000 | `[TODO: Dán link Drive lstm_l3_h1024_v1_bpe8192_best.pt]` |
+| LSTM nhỏ (`2L×256`) | `results/checkpoints/lstm_l2_h256_v1_bpe8192_best.pt` | 1,051,136 | 24,576,000 | `[TODO: Dán link Drive lstm_l2_h256_v1_bpe8192_best.pt]` |
 
-2. **Huấn luyện Baseline LSTM (`ctx=512`):**
-   - LSTM nhỏ (`lstm_l2_h256`, ~1.05M non-emb):
-     ```bash
-     python -m scripts.train_lstm --data_dir data/processed/v1_bpe8192 --preset small --ctx 512 --batch_size 16 --max_steps 3000 --eval_interval 500
-     ```
-   - LSTM lớn cùng cỡ GPT chính (`lstm_l3_h1024`, ~25.2M non-emb, chạy trên Colab GPU):
-     ```bash
-     python -m scripts.train_lstm --data_dir data/processed/v1_bpe8192 --preset large --ctx 512 --batch_size 16 --grad_accum 2 --lr 1e-3 --max_steps 3000 --eval_interval 500
-     ```
-     *(Có thể thêm `--resume results/checkpoints/<model_name>_<version>_best.pt` để train nối tiếp từ checkpoint đã lưu.)*
-   - **Đầu ra:** Checkpoint tốt nhất tại `results/checkpoints/<model_name>_<version>_best.pt` và log TensorBoard tại `runs/`.
+### Tái lập nhanh từ clone sạch (1 lệnh ra bảng kết quả)
 
-3. **Đánh giá tổng hợp trên toàn bộ tập `val` (`ctx=512`, official):**
-   ```bash
-   python -m scripts.run_eval_all \
-     --data_dir data/processed/v1_bpe8192 \
-     --split val --ctx 512 \
-     --ngram_train_tokens 10000000 \
-     --lstm_ckpts results/checkpoints/lstm_l2_h256_v1_bpe8192_best.pt results/checkpoints/lstm_l3_h1024_v1_bpe8192_best.pt \
-     --gpt_ckpt <path_to_gpt_ckpt>
-   ```
-   - **Đầu ra:**
-     - `results/<model_name>_v1_bpe8192_val.json` (metadata đầy đủ từng mô hình)
-     - `results/summary_v1_bpe8192_val.md` và `results/summary_v1_bpe8192_val.csv`
+```bash
+# 1. Clone sạch, cài phụ thuộc & chạy toàn bộ unit test (pass khi chưa có data/)
+git clone https://github.com/flamocodeallday/2627_AIT3001-_Mini-GPT.git
+cd 2627_AIT3001-_Mini-GPT
+pip install -r requirements.txt
+pytest -q
 
-4. **Khảo sát Model Scaling Laws ($D = 20 \times N_{\text{non-emb}}$, `ctx=512`):**
-   - GPT (chính, lấy preset từ `src/model/config.py`):
-     ```bash
-     python -m scripts.run_scaling --arch gpt --data_dir data/processed/v1_bpe8192 --ctx 512 --token_multiplier 20
-     ```
-   - LSTM (đường so sánh phụ):
-     ```bash
-     python -m scripts.run_scaling --arch lstm --data_dir data/processed/v1_bpe8192 --ctx 512 --token_multiplier 20
-     ```
-   - **Đầu ra:** `results/scaling_<arch>_<version>.json` và biểu đồ `results/scaling_law_<arch>_<version>.png`.
+# 2. Tải bộ dữ liệu chính thức v1_bpe8192 và tự kiểm tra SHA-256
+python -m scripts.download_data --version v1_bpe8192 --output-dir data/processed/v1_bpe8192
 
-5. **Phân tích lỗi 3 mô hình trên tập `val` (`ctx=512`, 200 đoạn rải đều):**
-   ```bash
-   python -m scripts.analyze_errors \
-     --data_dir data/processed/v1_bpe8192 \
-     --split val --ctx 512 --num_chunks 200 \
-     --lstm_ckpt results/checkpoints/lstm_l3_h1024_v1_bpe8192_best.pt \
-     --gpt_ckpt results/checkpoints/gpt_main_30m_v1/last.pt \
-     --save_dir results
-   ```
-   - **Đầu ra:** `results/error_analysis_v1_bpe8192_val.{md,json}` và `results/error_analysis_pos_v1_bpe8192_val.png`.
+# 3. Tải các checkpoint ở bảng trên vào đúng đường dẫn, rồi chạy 1 lệnh ra lại bảng kết quả (val / test)
+python -m scripts.run_eval_all \
+  --data_dir data/processed/v1_bpe8192 --split val --ctx 512 --ngram_train_tokens 10000000 \
+  --lstm_ckpts results/checkpoints/lstm_l2_h256_v1_bpe8192_best.pt results/checkpoints/lstm_l3_h1024_v1_bpe8192_best.pt \
+  --gpt_ckpt checkpoints/gpt_main_30m_v1/last.pt --gpt_name gpt_main_30m
+```
 
-6. **Pipeline đa nền tảng (Windows / Linux / Colab):**
-   ```bash
-   python -m scripts.run_pipeline --data_dir data/processed/v1_bpe8192 --ctx 512 --run_train_lstm_small --run_eval
-   ```
+- Đầu ra: `results/<model_name>_v1_bpe8192_<split>.json` (đủ `train_config`, `train_tokens`, `is_full_split`, `hardware`, `eval_time_sec`, `git_commit`, `git_dirty`) và bảng tổng hợp `results/summary_v1_bpe8192_<split>.{md,csv}`.
+- Đổi `--split test` để chạy lại đánh giá trên tập kiểm thử đóng băng (hoặc chạy pipeline tổng hợp: `python -m scripts.run_pipeline --data_dir data/processed/v1_bpe8192 --ctx 512 --run_eval`).
 
-### Kết quả Official trên toàn bộ `val` và `test` (`v1_bpe8192`, `ctx=512`)
-Xem chi tiết tại [results/summary_v1_bpe8192_val.md](results/summary_v1_bpe8192_val.md) và [results/summary_v1_bpe8192_test.md](results/summary_v1_bpe8192_test.md) (`git_dirty: false`, `is_full_split: true`):
+**Huấn luyện Baseline LSTM, Model Scaling & Phân tích lỗi** (`ctx = 512`, D = 20 × N_non-emb):
+
+```bash
+python -m scripts.train_lstm --data_dir data/processed/v1_bpe8192 --preset small --ctx 512 --batch_size 16 --max_steps 3000 --eval_interval 500                    # lstm_l2_h256 (~1.05M non-emb)
+python -m scripts.train_lstm --data_dir data/processed/v1_bpe8192 --preset large --ctx 512 --batch_size 16 --grad_accum 2 --lr 1e-3 --max_steps 3000 --eval_interval 500  # lstm_l3_h1024 (~25.18M non-emb)
+python -m scripts.run_scaling --arch gpt --data_dir data/processed/v1_bpe8192 --ctx 512 --token_multiplier 20                                                      # điều phối src.train.train + configs/gpt/scaling.yaml
+python -m scripts.analyze_errors --data_dir data/processed/v1_bpe8192 --split val --ctx 512 --num_chunks 200 \
+  --lstm_ckpt results/checkpoints/lstm_l3_h1024_v1_bpe8192_best.pt --gpt_ckpt checkpoints/gpt_main_30m_v1/last.pt --save_dir results
+```
+
+- Đầu ra scaling & phân tích lỗi: `results/scaling_gpt_v1_bpe8192.json`, `results/scaling_law_gpt_v1_bpe8192.png`, `results/error_analysis_v1_bpe8192_val.{md,json}`, và `results/error_analysis_pos_v1_bpe8192_val.png`.
+
+### Kết quả Official trên toàn bộ `val` và `test` (`v1_bpe8192`, `ctx = 512`)
+Chi tiết tại [`results/summary_v1_bpe8192_val.md`](results/summary_v1_bpe8192_val.md) và [`results/summary_v1_bpe8192_test.md`](results/summary_v1_bpe8192_test.md) (`is_full_split: true`, `git_dirty: false`):
 
 | Model | Non-Emb Params | Train Tokens | Val PPL | **Test PPL** | Val BPC | **Test BPC** |
 |---|---:|---:|---:|---:|---:|---:|
@@ -301,4 +280,4 @@ Xem chi tiết tại [results/summary_v1_bpe8192_val.md](results/summary_v1_bpe8
 | `gpt_main_30m_tok49M` | 25,174,528 | 49,152,000 | 46.50 | **45.79** | 1.6102 | **1.5965** |
 | **`gpt_main_30m`** | **25,174,528** | **503,513,088** | **16.95** | **16.63** | **1.1869** | **1.1738** |
 
-- **Model Scaling (5 điểm GPT, $D = 20 \times N_{\text{non-emb}}$):** `scale_1m` (219.89) → `scale_3m` (84.44) → `scale_7m` (33.18) → `scale_15m` (21.85) → `main_30m` (16.95), độ dốc Power-law $\alpha_N = 0.2255$ ([results/scaling_gpt_v1_bpe8192.json](results/scaling_gpt_v1_bpe8192.json), [results/scaling_law_gpt_v1_bpe8192.png](results/scaling_law_gpt_v1_bpe8192.png)).
+- **Model Scaling (5 điểm GPT, D = 20 × N_non-emb):** `scale_1m` (219.89) → `scale_3m` (84.44) → `scale_7m` (33.18) → `scale_15m` (21.85) → `main_30m` (16.95), độ dốc Power-law $\alpha_N = 0.2255$ ([`scaling_gpt_v1_bpe8192.json`](results/scaling_gpt_v1_bpe8192.json), [`scaling_law_gpt_v1_bpe8192.png`](results/scaling_law_gpt_v1_bpe8192.png)).
