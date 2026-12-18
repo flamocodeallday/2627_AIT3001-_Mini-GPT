@@ -1,3 +1,4 @@
+# Không chạy trong báo cáo (xem results/run_ablation_7m/ablation_7m_summary.md); giữ để tách riêng tác động RMSNorm/SwiGLU nếu cần.
 # Ablation, variant 1b (one factor at a time): LayerNorm -> RMSNorm. Everything else = baseline.
 #   python -m src.train.train --config configs/gpt/ablation_rmsnorm.yaml
 # Baseline = the scale_7m point of the scaling ladder (configs/gpt/scaling.yaml --preset scale_7m),

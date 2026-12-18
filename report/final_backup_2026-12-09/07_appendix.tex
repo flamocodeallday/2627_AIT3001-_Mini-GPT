@@ -1,0 +1,65 @@
+\section{Khảo sát Cỡ từ vựng và Đối chiếu Thư viện}
+\label{app:vocab-benchmark}
+
+Bảng~\ref{tab:vocab-benchmark} trình bày đầy đủ kết quả khảo sát ba cỡ từ vựng $V \in \{4{,}096; 8{,}192; 16{,}384\}$ khi huấn luyện \texttt{CustomBPE} và đối chiếu với Byte-level BPE của HuggingFace \texttt{tokenizers} trên cùng mẫu ngẫu nhiên $40\text{ MiB}$ từ \texttt{train}, sau đó đánh giá trên toàn bộ $3{,}011$ bài viết của tập \texttt{val}. Các mô hình Mini-GPT đều dùng chung ma trận embedding cho tầng vào và LM head (\textit{weight tying}), nên chi phí tham số embedding tăng tuyến tính $V \times d_{\text{model}}$.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Bộ} & \textbf{Vocab} & \textbf{Train(s)} & \textbf{B/Tok} & \textbf{C/Tok} & \textbf{Fert.} & \textbf{Emb(512)} \\
+\midrule
+Custom & 4{,}096  & 23{,}26 & 4{,}119 & 3{,}218 & 1{,}470 & 2{,}10M \\
+HF     & 4{,}096  & 4{,}93  & 4{,}097 & 3{,}201 & 1{,}478 & ---     \\
+Custom & \textbf{8{,}192}  & 26{,}96 & 4{,}408 & 3{,}444 & 1{,}374 & 4{,}19M \\
+HF     & 8{,}192  & 5{,}90  & 4{,}396 & 3{,}435 & 1{,}377 & ---     \\
+Custom & 16{,}384 & 28{,}52 & 4{,}604 & 3{,}597 & 1{,}315 & 8{,}39M \\
+HF     & 16{,}384 & 6{,}61  & 4{,}597 & 3{,}592 & 1{,}317 & ---     \\
+\bottomrule
+\end{tabular}
+\caption{Khảo sát cỡ từ vựng trên mẫu $40\text{ MiB}$ \texttt{train} (đánh giá trên toàn bộ $3{,}011$ bài \texttt{val}), đối chiếu với HuggingFace \texttt{tokenizers}. B/Tok: byte/token; Fert.: token/từ; Emb(512): tham số embedding weight tying ở $d_{\text{model}} = 512$.}
+\label{tab:vocab-benchmark}
+\end{table}
+
+\section{Chi tiết Kiểm định Chất lượng Ngữ liệu (Quality Audit)}
+\label{app:quality-audit}
+
+Kiểm tra mã băm SHA-256 trên toàn bộ $308{,}956$ bài sạch của \texttt{v1\_bpe8192} ghi nhận \textbf{0} bài trùng lặp chính xác giữa \texttt{train--val}, \texttt{train--test} và \texttt{val--test}. Với kiểm định gần trùng (\textit{near-duplicate}) trên mẫu ngẫu nhiên ($20{,}000$ bài \texttt{train} $\times$ $500$ bài mỗi tập đánh giá, dùng word 5-shingle, MinHash LSH $64$ hoán vị chia $16$ band $\times 4$ hàng và kiểm chứng Jaccard chính xác $\ge 0{,}80$), chỉ có $2/500$ bài ($0{,}4\%$) ở \texttt{val} ($\text{Jaccard}_{\max} = 0{,}944$) và $2/500$ bài ($0{,}4\%$) ở \texttt{test} ($\text{Jaccard}_{\max} = 0{,}939$). Đối chiếu thủ công xác nhận đây đều là các bài Wikipedia sinh tự động theo khung cố định (\textit{bot boilerplate} về quận Hoa Kỳ, đô thị Tây Ban Nha hoặc loài thực vật), không phải lỗi rò rỉ khi chia tập.
+
+Trên \texttt{train.bin} ($503{,}52\text{ MiB}$), chỉ có $48/8{,}192$ ($0{,}59\%$) token có tần suất $0$ (chủ yếu là byte đơn ít gặp trong dải $0..255$) và duy nhất \textbf{1} token ghép trong dải $257..8191$ không xuất hiện (tiền tố byte trung gian đã được gộp tiếp thành âm tiết hoàn chỉnh). Kiểm định nội bộ $7{,}935$ token ghép cho thấy $97{,}81\%$ giải mã UTF-8 hợp lệ, $91{,}12\%$ là token chữ cái Latinh/tiếng Việt với độ dài trung bình $4{,}82$ byte.
+
+\section{Top-15 Token Mất mát Cao nhất trên Tập Kiểm định}
+\label{app:top15-errors}
+
+Bảng~\ref{tab:top15-error-tokens} liệt kê $15$ vị trí có mất mát NLL cao nhất khi đánh giá Mini-GPT chính ($30\text{M}$, \texttt{last.pt}) trên $200$ đoạn kiểm định ($102{,}400$ token của \texttt{v1\_bpe8192/val.bin}). Phần lớn đỉnh lỗi $> 15$ nats rơi vào hai nguồn chính: (i) lỗi chính tả sẵn có hoặc ngữ cảnh giải thích mặt chữ trong Wikipedia tiếng Việt gốc (\textit{``chữ quốc ngự''}, \textit{``phân chí''}, \textit{``tiết mình''}, \textit{``vần chưa''}), và (ii) mảnh đầu của các tên riêng nước ngoài hiếm hoặc bị tách subword (\texttt{Cast|ellanos}, \texttt{Mill|stätter}, \texttt{Melchor Mú|zquiz}).
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}rrllrp{7.1cm}@{}}
+\toprule
+\textbf{\#} & \textbf{NLL} & \textbf{Token} & \textbf{Nhóm} & \textbf{Hạng train (Số lần)} & \textbf{Ngữ cảnh trên \texttt{val.bin}} \\
+\midrule
+1  & 18{,}9184 & \texttt{\textvisiblespace ngự}    & \texttt{common\_word}     & \#3{,}599 (8{,}096)   & ang-sa. Trong sách có tên gọi chữ quốc\textbf{ ngự} (ngự chứ không phải là ngữ \\
+2  & 17{,}5302 & \texttt{\textvisiblespace ngưng}  & \texttt{common\_word}     & \#5{,}094 (4{,}307)   & ghế. 1908 - Hội đồng giáo dục công\textbf{ ngưng} các phiên họp trong vòng 52 năm ( \\
+3  & 16{,}8199 & \texttt{\textvisiblespace Cast}   & \texttt{proper\_noun\_mid}& \#4{,}024 (6{,}774)   & ica. Sau khi hoàn thành nghiên cứu của mình\textbf{ Cast}ellanos đã trở thành một giáo \\
+4  & 16{,}8144 & \texttt{\textvisiblespace hiển}   & \texttt{common\_word}     & \#3{,}116 (10{,}037)  & ngừa chiến thắng của người La mã.Ngay sau đó\textbf{ hiển} nhiên rằng người La mã không thể đ \\
+5  & 16{,}7264 & \texttt{\textvisiblespace Mill}   & \texttt{proper\_noun\_mid}& \#3{,}936 (7{,}063)   & Seeboden tọa lạc ở cuối phía tây\textbf{ Mill}stätter See ngay bên \\
+6  & 16{,}5866 & \texttt{\textvisiblespace phúc}   & \texttt{common\_word}     & \#2{,}762 (11{,}863)  & hai tổ chức đều nêu lên mối lo ngại liên quan\textbf{ phúc} lợi của cầu thủ do các trận đấu \\
+7  & 16{,}4959 & \texttt{\textvisiblespace buộc}   & \texttt{common\_word}     & \#1{,}097 (44{,}309)  & , Vương Nhậm Trọng từ chức Trần Vĩnh Quý\textbf{ buộc} từ chức Sau khi cải tổ năm \\
+8  & 16{,}4776 & \texttt{\textvisiblespace chí}    & \texttt{common\_word}     & \#774 (70{,}732)     & . Lãnh thổ rộng lớn của bang khi đó được phân\textbf{ chí} thành tám khu: Acapulco \\
+9  & 16{,}1305 & \texttt{\textvisiblespace mình}   & \texttt{common\_word}     & \#248 (198{,}497)    & vấn cho tờ tạp chí Worldwide, cô tiết\textbf{ mình} đã thu âm được gần 70 bài hát \\
+10 & 16{,}0778 & \texttt{\textvisiblespace tròn}   & \texttt{common\_word}     & \#2{,}139 (17{,}232)  & tự sắc của Giáo hoàng về vấn đề các giám mục\textbf{ tròn} 75 tuổi ( ``Imperare \\
+11 & 15{,}9721 & \texttt{oss}                      & \texttt{subword\_cont}    & \#2{,}246 (15{,}993)  & ...ở As\textbf{oss} và Knid. Vào thời kỳ \\
+12 & 15{,}8165 & \texttt{\textvisiblespace Mú}     & \texttt{proper\_noun\_mid}& \#7{,}889 (347)       & . Người đứng đầu bang đầu tiên là Melchor\textbf{ Mú}zquiz. Lãnh thổ rộng lớn \\
+13 & 15{,}7921 & \texttt{\textvisiblespace vần}    & \texttt{common\_word}     & \#6{,}535 (2{,}269)   & trong Tam Tiên. Sứ mạng của CBGD\textbf{ vần} chưa tiến triển gì nhiều. Vợ \\
+14 & 15{,}7116 & \texttt{\textvisiblespace tránh}  & \texttt{common\_word}     & \#1{,}810 (21{,}054)  & lệnh xử lý, Execution Trace Cache\textbf{ tránh} tình trạng lệnh bị chậm trễ khi ch \\
+15 & 15{,}6872 & \texttt{\textvisiblespace South}  & \texttt{proper\_noun\_mid}& \#3{,}024 (10{,}428)  & khỏe mạnh hơn và chi phí không cần thiết cho\textbf{ South} Carolina. Vào ngày 20 tháng 11 \\
+\bottomrule
+\end{tabular}
+\caption{Top-15 token có mất mát cao nhất trên $200$ đoạn kiểm định (\texttt{v1\_bpe8192/val.bin}, Mini-GPT chính $30\text{M}$). Hạng và số lần đếm được tính trên toàn bộ \texttt{train.bin} ($263{,}99\text{M}$ token).}
+\label{tab:top15-error-tokens}
+\end{table*}

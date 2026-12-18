@@ -2,8 +2,11 @@
 
 Who wrote what (also recorded in docs/ai_usage/role2_gpt.md):
   * Module wiring in every `__init__`, weight init and weight tying: scaffolding (AI-assisted).
-  * Every method that raises `NotImplementedError("TODO(todd): ...")`: Todd (member 2)
-    implements by hand. Specs and shapes are in each docstring; graded by tests/test_gpt.py.
+  * Tự cài bởi TV2 (bài 1-5, 8): `MLP.forward`, `CausalSelfAttention.forward`, `Block.forward`,
+    `GPT.forward`, `GPT.count_params`, `GPT.generate`. Đặc tả và shape ghi trong docstring từng
+    method; chấm bằng tests/test_gpt.py.
+  * Các biến thể kiểu LLaMA (RMSNorm, RoPE, SwiGLU) cho ablation: AI viết theo đặc tả,
+    TV2 đọc lại và kiểm bằng tests/test_llama_ablation.py.
 
 Rules for the core: do NOT use `F.scaled_dot_product_attention`, `nn.MultiheadAttention`
 or `nn.TransformerDecoderLayer` here. They are only allowed in tests, as a reference.
@@ -220,7 +223,7 @@ class Block(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """x: (B, T, C) -> (B, T, C). Pre-norm: normalize the INPUT of each sub-layer, add its output back to x."""
-        # TODO(todd) bài 3
+        # TV2 tự cài (bài 3)
         x = x + self.attn(self.norm_attn(x))
         x = x + self.mlp(self.norm_mlp(x))
         return x

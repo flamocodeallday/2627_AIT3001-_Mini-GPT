@@ -2,7 +2,7 @@
 
     python -m scripts.smoke_test            # CPU, < 2 minutes on v0_byte
 
-PASSes only after all TODO(todd) exercises are done. Each stage prints PASS / FAIL.
+Each stage prints PASS / FAIL.
 If member 3's `src/eval` is present (after merge), stage 4 also runs GPTAdapter + evaluate_model.
 """
 

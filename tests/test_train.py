@@ -20,7 +20,7 @@ import torch
 from src.model.config import GPTConfig, estimate_params, make_config
 from src.model.gpt import GPT
 from src.train.checkpoint import build_model_from_checkpoint, gpt_model_builder, load_checkpoint, save_checkpoint
-from src.train.data import TokenBatcher, load_meta, tokenizer_meta_from, verify_tokenizer_hash
+from src.train.data import TokenBatcher, load_meta, verify_tokenizer_hash
 from src.train.optim import split_decay_params
 from src.train.schedule import get_lr
 from src.train.train import compute_budget, train_step

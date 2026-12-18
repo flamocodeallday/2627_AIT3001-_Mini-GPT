@@ -1,4 +1,4 @@
-"""Learning-rate schedule: linear warmup, then cosine decay to min_lr. Exercise for Todd (bài 9)."""
+"""Learning-rate schedule: linear warmup, then cosine decay to min_lr. Tự cài bởi TV2 (bài 9)."""
 
 from __future__ import annotations
 

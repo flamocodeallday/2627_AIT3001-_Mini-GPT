@@ -63,3 +63,91 @@ Bảng~\ref{tab:top15-error-tokens} liệt kê $15$ vị trí có mất mát NLL
 \caption{Top-15 token có mất mát cao nhất trên $200$ đoạn kiểm định (\texttt{v1\_bpe8192/val.bin}, Mini-GPT chính $30\text{M}$). Hạng và số lần đếm được tính trên toàn bộ \texttt{train.bin} ($263{,}99\text{M}$ token).}
 \label{tab:top15-error-tokens}
 \end{table*}
+
+\section{Chi tiết cài đặt}
+\label{app:impl}
+
+\paragraph{Tiền xử lý và \texttt{CustomBPE}.}
+Bước chuẩn hóa xóa ký tự điều khiển vô hình (nhóm Unicode \texttt{Cc}, \texttt{Cf}, trừ \texttt{\textbackslash n} và \texttt{\textbackslash t}), làm sạch thẻ HTML/bảng Wiki, cắt $7$ tiêu đề mục cuối bài khi nằm ở đầu dòng (\textit{Xem thêm, Tham khảo, Chú thích, Liên kết ngoài, Đọc thêm, Tài liệu tham khảo, Nguồn}) và thu gọn khoảng trắng nhưng giữ ngắt đoạn. Huấn luyện BPE đếm tần suất các cụm duy nhất, dùng chỉ mục đảo và max-heap cập nhật gia tăng; đóng gói dùng \textit{memoization cache} có giới hạn và xử lý song song theo lô (\texttt{ProcessPoolExecutor}). Mặc định (\texttt{allow\_special=False}) văn bản thường không bao giờ được mã hóa thành token đặc biệt. Trước khi có BPE, nhóm phát hành bản dữ liệu mức byte \texttt{v0\_byte} chỉ để phát triển song song; mọi số đo trên bản này bị loại khỏi báo cáo.
+
+\paragraph{Baselines.}
+$n$-gram đếm trực tiếp từ \texttt{train.bin}, đóng gói $n$-gram vào số \texttt{uint64} để đếm bằng NumPy; trọng số nội suy $\lambda(\text{prefix}) = d \cdot N_{1+}(\text{prefix}, \bullet) / c(\text{prefix})$, bậc unigram dùng xác suất tiếp nối $P_{\text{cont}}(w)$; unit test kiểm tra tổng xác suất trên toàn từ vựng $\approx 1$. Cell LSTM tính tường minh bốn cổng $i_t, f_t, g_t, o_t$ với bias cổng quên khởi tạo $1{,}0$, và được kiểm khớp với \texttt{torch.nn.LSTMCell} sai số $< 10^{-5}$.
+
+\paragraph{Phân định tự cài đặt và thư viện.}
+Bảng~\ref{tab:self-vs-lib} phân định các thành phần nhóm tự cài đặt, thư viện được dùng và cài đặt chỉ dùng để đối chiếu. Nhóm sử dụng công cụ AI gồm Claude (Anthropic) và Antigravity cho các việc: lập kế hoạch và tra cứu tài liệu; sinh khung mã hạ tầng (nạp dữ liệu, vòng huấn luyện, đánh giá, script chạy thí nghiệm) và unit test; hỗ trợ gộp xung đột Git; soạn khung LaTeX và biên tập văn bản. Các thành phần cốt lõi của đề (attention nhân quả, khối Transformer, BPE, Kneser-Ney, ô LSTM) do thành viên tự cài hoặc đọc lại từng dòng và kiểm chứng bằng test đối chiếu (Bảng~\ref{tab:self-vs-lib}). Chi tiết theo từng thành viên nằm trong \texttt{docs/ai\_usage/}.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lp{2.85cm}p{2.15cm}@{}}
+\toprule
+\textbf{Hạng mục} & \textbf{Nhóm tự cài đặt} & \textbf{Thư viện / Đối chiếu} \\
+\midrule
+Dữ liệu & Làm sạch NFC, lọc, dedup SHA-256, chia tập, \texttt{.bin}, leakage & \texttt{datasets}, \texttt{zstandard}, \texttt{numpy} \\
+Tokenizer & \texttt{ByteTokenizer}, \texttt{CustomBPE} (heap + cache) & \texttt{regex}; đối chiếu HF \texttt{tokenizers} \\
+Mini-GPT & \texttt{Causal\-Self\-Attention}, \texttt{MLP}, \texttt{Block}, train, \texttt{generate} & PyTorch autograd; đối chiếu SDPA \\
+Baselines & Đếm \texttt{NGramLM}, cell \texttt{LSTMLM}, hàm \texttt{nll} chung & Đối chiếu khớp với \texttt{nn.LSTM} \\
+Đánh giá & \texttt{distinct-$n$}, tỷ lệ lặp $n$-gram, hàm \texttt{score\_generation} & Python stdlib \\
+\bottomrule
+\end{tabular}
+\caption{Phân định các mô-đun tự cài đặt và thư viện/công cụ đối chiếu.}
+\label{tab:self-vs-lib}
+\end{table}
+
+\section{Số liệu bổ sung}
+\label{app:extra-results}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Preset} & $N_{\text{non-emb}}$ & \textbf{Tokens ($D$)} & \textbf{Steps} & \textbf{Val Loss} & \textbf{Val PPL} \\
+\midrule
+\texttt{scale\_1m} & 1{,}33M & 26{,}61M & 406 & 5{,}3931 & 219{,}89 \\
+\texttt{scale\_3m} & 3{,}15M & 62{,}98M & 961 & 4{,}4361 & 84{,}44 \\
+\texttt{scale\_7m} & 7{,}38M & 147{,}59M & 2{,}252 & 3{,}5020 & 33{,}18 \\
+\texttt{scale\_15m} & 14{,}16M & 283{,}25M & 4{,}322 & 3{,}0841 & 21{,}85 \\
+\texttt{main\_30m} & 25{,}17M & 503{,}51M & 7{,}683 & \textbf{2{,}8302} & \textbf{16{,}95} \\
+\bottomrule
+\end{tabular}
+\caption{Kết quả $5$ điểm \textit{model scaling} trên toàn bộ \texttt{val} ($D = 20 \times N_{\text{non-emb}}$, checkpoint cuối).}
+\label{tab:model-scaling}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/data_scaling_scale7m.pdf}
+\caption{Val loss của \texttt{scale\_7m} theo số epoch dưới ngân sách cố định $147{,}59\text{M}$ token, đối chiếu ngưỡng $\approx 4$ epoch của \citet{muennighoff-etal-2023-scaling}.}
+\label{fig:data-scaling}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Mô hình} & \textbf{1--4} & \textbf{5--16} & \textbf{17--64} & \textbf{65--128} & \textbf{129--256} & \textbf{257--512} \\
+\midrule
+4-gram KN & 5{,}5275 & 4{,}7650 & 4{,}8732 & 4{,}9052 & 4{,}8440 & 4{,}8581 \\
+LSTM (3L$\times$1024) & 4{,}8110 & 4{,}1389 & 3{,}9126 & 3{,}8841 & 3{,}8464 & 3{,}8633 \\
+\textbf{GPT 30M} & \textbf{4{,}4098} & \textbf{3{,}4979} & \textbf{3{,}1071} & \textbf{2{,}8958} & \textbf{2{,}7835} & \textbf{2{,}7396} \\
+\bottomrule
+\end{tabular}
+\caption{Loss trung bình (nats) theo vị trí token trong cửa sổ \texttt{ctx = 512} trên $200$ đoạn \texttt{val} ($102{,}400$ token).}
+\label{tab:pos-loss}
+\end{table}
+
+\section{Ví dụ mẫu sinh}
+\label{app:samples}
+Các ví dụ dưới đây lấy từ $200$ mẫu sinh của Mini-GPT chính.
+\begin{itemize}
+\setlength{\itemsep}{2pt}
+\item \textit{Mạch văn đúng lĩnh vực (Top-$p$, $p=0{,}9$):} với \textit{``Quang hợp là quá trình sinh hóa...''} và \textit{``Hệ Mặt Trời...''}, mô hình giữ đúng trường từ vựng (\textit{chất hữu cơ}, \textit{vi sinh vật}, \textit{quỹ đạo}, \textit{lực hấp dẫn}) và bố cục đề mục của Wikipedia.
+\item \textit{Thoái hóa lặp (Greedy):} với \textit{``Nguyễn Du (1765--1820)...''}, mô hình lặp mãi \textit{``rồi làm tri huyện Thanh Chương,''}; với \textit{``Việt Nam...''}, lặp nguyên mệnh đề \textit{``tồn tại từ năm 1955 đến năm 1975''}.
+\item \textit{Ảo giác thực thể (Top-$p$):} \textit{``Việt Nam... nằm ở Đông Âu''}, \textit{``thành lập năm 1989''}; \textit{``Định lý Pythagoras... Vào ngày 2 tháng 2 năm 1953, cha ông qua đời... tại Macau''}; \textit{``Nguyễn Du tên thật là Tố Hữu''}; \textit{``Hà Nội là thủ đô của Singapore, Việt Nam''}.
+\item \textit{Trượt sang khuôn bài hành chính (Top-$p$):} với \textit{``Hà Nội là thủ đô...''}, cả ba mẫu chuyển sang văn phong bài xã/phường (\textit{``nằm ở phía nam của Đồng Tháp... Theo Nghị định số 118/2016/NĐ-CP''}, \textit{``Phía đông giáp phường... Phía tây giáp phường...''}).
+\end{itemize}

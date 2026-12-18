@@ -1,7 +1,7 @@
-# AI usage — Thành viên 2 (Todd): Mô hình GPT & vòng huấn luyện (`src/model/`, `src/train/`)
+# AI usage — Thành viên 2 (TV2): Mô hình GPT & vòng huấn luyện (`src/model/`, `src/train/`)
 
 > Mục lục và quy ước chung: [`README.md`](README.md).
-> Công cụ: Claude (Anthropic). Thời gian: 25–26/11/2026 (tuần 3).
+> Công cụ: Claude (Anthropic). Thời gian: 16/11–18/12/2026.
 
 ## 1. AI dựng gì (phần hạ tầng)
 
@@ -93,7 +93,7 @@ Các lỗi code đã gặp và rút kinh nghiệm:
 
 ## 6. N2 (2/12/2026): ablation LLaMA-style và `scripts/generate.py`
 
-**Phân công.** Todd tự đọc và nắm lý thuyết RoPE, RMSNorm, SwiGLU (RoFormer, Zhang & Sennrich 2019, Shazeer 2020, LLaMA mục 2.2). Phần code do AI (Claude) viết theo đặc tả của kế hoạch mục 7, Todd đọc lại và chạy kiểm tra:
+**Phân công.** TV2 tự đọc và nắm lý thuyết RoPE, RMSNorm, SwiGLU (RoFormer, Zhang & Sennrich 2019, Shazeer 2020, LLaMA mục 2.2). Phần code do AI (Claude) viết theo đặc tả của kế hoạch mục 7, TV2 đọc lại và chạy kiểm tra:
 
 | File | Nội dung |
 |---|---|
@@ -114,3 +114,55 @@ Các lỗi code đã gặp và rút kinh nghiệm:
 
 **Kiểm chứng.** `pytest -q` toàn repo: 136 pass, 4 skip (skip có sẵn từ trước). Test mới kiểm: `count_params` khớp công thức cho 5 biến thể × 4 tổ hợp tie/bias; RMSNorm khớp công thức và `torch.nn.RMSNorm`; RoPE là phép quay (giữ chuẩn, đồng nhất ở vị trí 0) và tích q·k chỉ phụ thuộc vị trí tương đối; model vẫn nhân quả; loss ban đầu ≈ ln V; overfit 1 batch; generate với prompt dài hơn `block_size`; checkpoint cũ (trước khi thêm cờ) vẫn load. Smoke train `tiny_debug` + RoPE/RMSNorm/SwiGLU trên CPU 60 step: loss 9,04 (≈ ln 8192) xuống 7,27.
 
+## 7. Các gói bổ sung (16/11–18/12/2026)
+
+Ghi theo quy ước 4 dòng trong [`README.md`](README.md). Ngày lấy theo `git log --author="flamocodeallday"`.
+
+### Gói 1: Lập kế hoạch dự án và phân công (tuần 1)
+
+- **Công cụ:** Claude (Anthropic).
+- **AI viết / AI hỗ trợ:** Claude đề xuất kế hoạch 6 tuần, kế hoạch rút gọn 7 ngày, hợp đồng giao diện giữa ba thành viên (định dạng `meta.json`/`.bin`, `tokenizer_hash`, checkpoint cho `GPTAdapter`) và các quyết định A–D (ví dụ quyết định C: ngân sách D = 20 × N_non-emb).
+- **Sinh viên tự làm:** TV2 duyệt và chốt kế hoạch, phân công và các quyết định A–D.
+- **Kiểm chứng:** Các quyết định được dùng thống nhất trong code (ví dụ `src/train/train.py` ghi rõ quyết định C) và trong báo cáo.
+
+### Gói 2: Runbook train GPT chính trên Colab (1/12/2026)
+
+- **Công cụ:** Claude (Anthropic).
+- **AI viết / AI hỗ trợ:** Claude soạn runbook: các cell kiểm tra GPU, mount Drive, chép dữ liệu xuống ổ local, smoke test 50 bước, thử resume, chạy nền bằng `nohup`, theo dõi log.
+- **Sinh viên tự làm:** TV2 tự chạy toàn bộ trên GPU L4 (`gpt_main_30m_v1`, 7.683 bước, ≈ 2,98 giờ), theo dõi và resume; tự đọc log và kiểm tra checkpoint. Notebook đã chạy: `notebooks/02_train_gpt_main_30m.ipynb`.
+- **Kiểm chứng:** Loss ban đầu 9,0993 ≈ ln 8192; số tham số khớp thiết kế (25.174.528 non-emb); thử resume trên run smoke (bước 50 → 60) trước khi chạy thật; `results/train_gpt_main_30m_v1.json` ghi commit `2eb1473`, `dirty = False`.
+
+### Gói 3: Lưu checkpoint theo mốc token và trường `tokens_seen` (1/12/2026, commit `2eb1473`)
+
+- **Công cụ:** Claude (Anthropic).
+- **AI viết / AI hỗ trợ:** Claude viết code `log.milestone_tokens` trong `src/train/train.py` (lưu thêm `ckpt_tok<N>M.pt` ở bước tương ứng, bỏ qua mốc không chia hết cho số token/bước hoặc vượt ngân sách) và ghi `train_args.tokens_seen` vào checkpoint. Mốc 49.152.000 token (bước 750) chọn bằng đúng lượng token của LSTM `3L×1024`.
+- **Sinh viên tự làm:** TV2 đọc lại code và tự chạy kiểm tra.
+- **Kiểm chứng:** Run `tiny_debug` trên CPU (mốc thử 204.800 token ở bước 100; `results/train_gpt_tiny_debug_v0_byte_20261201-123929.json`) và smoke test; trên run chính, `ckpt_tok49M.pt` được tạo đúng lúc (xem notebook 02).
+
+### Gói 4: Merge nhánh và giải quyết xung đột (26/11/2026 và 3/12/2026)
+
+- **Công cụ:** Claude (Anthropic).
+- **AI viết / AI hỗ trợ:** Claude gộp nhánh và giải quyết xung đột ở `README.md`, `.gitignore`, `requirements.txt` (26/11: merge `feat/tv3-eval`, commit `dd40b6e`, `f0083e1`; 3/12: merge `feat/tv1-data-pipeline`, commit `d06403d`).
+- **Sinh viên tự làm:** TV2 chạy kiểm tra rồi tự push lên `main`.
+- **Kiểm chứng:** Sau mỗi lần merge chạy `pytest -q` và `python -m scripts.smoke_test` trước khi push.
+
+### Gói 5: Runbook ablation 7M (2–4/12/2026)
+
+- **Công cụ:** Claude (Anthropic).
+- **AI viết / AI hỗ trợ:** Claude soạn runbook Colab cho 3 run `abl_base_7m`, `abl_rope_7m`, `abl_llama_7m` (smoke 30 bước, chạy nền nối tiếp, theo dõi, eval toàn bộ `val`, tổng hợp thời gian train và thông lượng).
+- **Sinh viên tự làm:** TV2 tự chạy 3 run trên L4 (4/12/2026, commit `270294d`), tự đọc kết quả, quyết định không chạy riêng RMSNorm và SwiGLU (6/12/2026). Notebook đã chạy: `notebooks/03_ablation_arch_7m.ipynb`.
+- **Kiểm chứng:** Baseline train lại cùng đợt, cùng GPU; so với hai lần chạy baseline ở điều kiện khác để có ngưỡng nhiễu 0,002 nats; số liệu tổng hợp ở `results/run_ablation_7m/ablation_7m_summary.md`.
+
+### Gói 6: Viết báo cáo phần TV2 (6–7/12/2026, commit `9dabe97`, `97bf018`, `921ad94`; chỉnh sửa sau đó chưa commit)
+
+- **Công cụ:** Claude (Anthropic).
+- **AI viết / AI hỗ trợ:** Claude soạn nháp và biên tập văn bản các mục Method phần GPT (`03b_method_gpt.tex`), thiết kế thí nghiệm (`03c_method_design.tex`), Ablation (`05b_ablation_arch.tex`), Kết luận và Limitations; soạn khung LaTeX của bảng.
+- **Sinh viên tự làm:** TV2 quyết định nội dung, số liệu đưa vào và cách diễn giải kết quả.
+- **Kiểm chứng:** Đối chiếu mọi con số trong báo cáo với file trong `results/`; biên dịch thử bằng `xelatex` và kiểm tra không còn tham chiếu lỗi.
+
+### Gói 7: Hoàn thiện notebook 02, 03 và dọn repo trước khi nộp (18/12/2026)
+
+- **Công cụ:** Claude (Claude Code, Anthropic).
+- **AI viết / AI hỗ trợ:** Claude đổi tên và bổ sung markdown cell (mục đích, môi trường, cấu hình, giải thích từng bước, bảng tóm tắt) cho `notebooks/02_train_gpt_main_30m.ipynb` và `notebooks/03_ablation_arch_7m.ipynb`; xóa các notebook ablation cũ trong `results/run_ablation_7m/`; đổi tên gọi cá nhân trong chú thích thành "TV2" và bỏ các `TODO` của bài tập đã xong; sửa khai báo AI trong báo cáo; bổ sung các gói 1–7 trong file này.
+- **Sinh viên tự làm:** TV2 đặt yêu cầu dọn dẹp, xem lại toàn bộ diff và tự commit.
+- **Kiểm chứng:** Code cell và output của notebook giữ nguyên (so khớp với bản gốc); `nbformat.validate` cho cả hai notebook; `pytest -q`; `pyflakes`; grep tên gọi cũ trong `src/ scripts/ tests/ docs/ README.md` không còn kết quả.

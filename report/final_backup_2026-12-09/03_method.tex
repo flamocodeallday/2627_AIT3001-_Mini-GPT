@@ -1,0 +1,58 @@
+\section{Phương pháp (Method)}
+\label{sec:method}
+
+\paragraph{Tổng quan quy trình.}
+Hệ thống gồm ba giai đoạn nối tiếp như sau: 
+\begin{enumerate}
+\setlength{\itemsep}{1pt}
+    \item \textbf{Dữ liệu (Mục~\ref{sec:method-data}):} Wikipedia tiếng Việt trên Hugging Face được làm sạch, lọc, khử trùng lặp và chia tập, sau đó huấn luyện bộ tách từ BPE tự cài đặt rồi đóng gói. Mọi kết quả trong báo cáo dùng bản \texttt{v1\_bpe8192}.
+    \item \textbf{Mô hình (Mục~\ref{sec:method-gpt}):} cài đặt Mini-GPT, kiểm thử từng mô-đun, rồi huấn luyện mô hình chính trên \texttt{v1\_bpe8192}.
+    \item \textbf{Thực nghiệm (Mục~\ref{sec:method-baselines}, \ref{sec:method-design}):} so sánh với $n$-gram và LSTM, mở rộng theo mô hình và dữ liệu, và ablation kiến trúc, tất cả trên cùng giao thức đánh giá.
+\end{enumerate}
+
+\subsection{Tiền xử lý dữ liệu và Bộ tách từ \texttt{CustomBPE}}
+\label{sec:method-data}
+Để bảo đảm công bằng cho toàn bộ các mô hình trong nghiên cứu, mọi thực nghiệm đều sử dụng chung một quy trình xử lý dữ liệu dạng luồng (\textit{streaming}) theo thứ tự : \textit{chuẩn hóa $\rightarrow$ lọc chất lượng $\rightarrow$ khử trùng lặp $\rightarrow$ chia tập $\rightarrow$ huấn luyện tokenizer (chỉ trên tập \texttt{train}) $\rightarrow$ đóng gói nhị phân}.
+
+Ở bước \texttt{normalize\_text}, từng bài viết thô từ \texttt{wikimedia/wikipedia} (\texttt{20231101.vi}) \citep{wikimedia-wikipedia-2023} được chuẩn hóa về Unicode dựng sẵn \textbf{NFC}, xóa các ký tự điều khiển vô hình (\texttt{Cc}, \texttt{Cf}, ngoại trừ \texttt{\textbackslash n} và \texttt{\textbackslash t}), làm sạch thẻ HTML/markup bảng biểu Wiki, cắt bỏ $7$ tiêu đề mục cuối bài tiếng Việt khi nằm ở đầu dòng (\textit{Xem thêm, Tham khảo, Chú thích, Liên kết ngoài, Đọc thêm, Tài liệu tham khảo, Nguồn}) và thu gọn khoảng trắng thừa mà vẫn giữ cấu trúc đoạn văn (\texttt{\textbackslash n\textbackslash n}). Tiếp theo, \texttt{filter\_documents} giữ lại các bài có độ dài sau chuẩn hóa $\ge 250$ ký tự, tỷ lệ ký tự hợp lệ $\ge 0{,}85$ và tỷ lệ chữ cái Latinh/tiếng Việt $\ge 0{,}45$. Khâu \texttt{dedup\_exact} băm SHA-256 trên chuỗi UTF-8 sạch để loại bỏ bài trùng lặp trước khi \texttt{split\_by\_document} chia ngẫu nhiên theo tài liệu bằng \texttt{seed = 42} (tỷ lệ $98\% / 1\% / 1\%$).
+
+Bộ tách từ Byte-level Regex-BPE (\texttt{CustomBPE}) được tự cài đặt theo thuật toán BPE \citep{sennrich-etal-2016-neural} với quy ước dải ID nhất quán: $0..255$ cho byte UTF-8 thô, $256$ cho token kết thúc tài liệu (\texttt{eos\_id}, chuỗi \texttt{<|endoftext|>}), và $257..(V-1)$ cho các token ghép. Biểu thức tiền xử lý tách riêng chữ cái kèm dấu tổ hợp tiếng Việt (\texttt{[\textbackslash p\{L\}\textbackslash p\{M\}]+}), cụm tối đa $3$ chữ số và dấu câu nhằm tránh trộn lẫn từ và dấu câu vào cùng một token. Quá trình huấn luyện đếm tần suất các cụm duy nhất kết hợp chỉ mục đảo và max-heap cập nhật gia tăng; quá trình đóng gói sử dụng \textit{memoization cache} có giới hạn dung lượng và xử lý song song theo lô qua \texttt{ProcessPoolExecutor} ra mảng nhị phân \texttt{uint16} (\texttt{<u2}), chèn đúng $1$ token \texttt{eos\_id} giữa hai tài liệu. Theo mặc định (\texttt{allow\_special=False}), mọi chuỗi văn bản thông thường đều được mã hóa thành byte thường để tránh ngắt ngữ cảnh ngoài ý muốn.
+
+\subsection{Kiến trúc Mini-GPT và Huấn luyện}
+\label{sec:method-gpt}
+\input{sections/03b_method_gpt}
+
+\subsection{Các mô hình cơ sở (Baselines)}
+\label{sec:method-baselines}
+Tất cả các mô hình cơ sở và Mini-GPT cùng tuân thủ giao diện \texttt{nll(token\_ids, ctx)} trên chung bộ từ vựng \texttt{v1\_bpe8192} ($V = 8{,}192$, có kiểm tra khớp \texttt{tokenizer\_hash}), đánh giá theo các đoạn không chồng lấn độ dài \texttt{ctx = 512}, đặt lại trạng thái đầu đoạn và cộng dồn NLL (\texttt{reduction="sum"}). Ngoài mốc đối chứng toán học \texttt{UniformLM} ($P(w) = 1/V$, $\text{PPL} = 8{,}192$), nhóm tự cài đặt từ đầu hai họ mô hình cơ sở:
+
+\paragraph{Interpolated Kneser--Ney $n$-gram (\texttt{NGramLM}).}
+Mô hình $n$-gram bậc $n \in \{3, 4\}$ được cài đặt trực tiếp từ \texttt{train.bin} (không dùng thư viện $n$-gram ngoài), tối ưu hóa đếm chuỗi bằng kỹ thuật đóng gói bit \texttt{uint64} của NumPy trên lát cắt $10\text{M}$ token huấn luyện. Nhóm cài đặt làm mịn Interpolated Kneser--Ney \citep{jurafsky-martin-2024-slp3} với chiết khấu cố định $d = 0{,}75$, trọng số nội suy $\lambda(\text{prefix}) = d \cdot N_{1+}(\text{prefix}, \bullet) / c(\text{prefix})$ và chuẩn hóa theo số ngữ cảnh tiếp nối duy nhất; ở bậc unigram sử dụng xác suất tiếp nối $P_{\text{cont}}(w)$ tỷ lệ với số tiền tố khác nhau đứng trước $w$ thay vì tần suất thô. Quy ước số tham số hữu hiệu là tổng số $n$-gram duy nhất trong bảng đếm ($5{,}69\text{M}$ ở $3$-gram và $13{,}06\text{M}$ ở $4$-gram); tổng xác suất phân phối trên toàn từ vựng được kiểm thử bằng $\approx 1{,}0$ với mọi loại ngữ cảnh.
+
+\paragraph{Mạng hồi quy LSTM tự viết cell (\texttt{LSTMLM}).}
+Ô nhớ \texttt{CustomLSTMCell} \citep{hochreiter-schmidhuber-1997-lstm} được tự cài đặt bằng các phép nhân ma trận PyTorch thuần (không gọi \texttt{nn.LSTM}/\texttt{nn.LSTMCell}), tính tường minh bốn cổng $i_t, f_t, g_t, o_t$ (khởi tạo bias cổng quên bằng $1{,}0$ nhằm hạn chế triệt tiêu gradient sớm) và cập nhật $c_t = f_t \odot c_{t-1} + i_t \odot g_t$, $h_t = o_t \odot \tanh(c_t)$, kết hợp \textit{weight tying} ở lớp chiếu đầu ra. Độ chính xác từng bước được kiểm chứng khớp với \texttt{torch.nn.LSTMCell} sai số $< 10^{-5}$. Nhóm huấn luyện hai cấu hình ở \texttt{ctx = 512}: \texttt{lstm\_l2\_h256} ($2\text{ tầng} \times 256$, $1{,}05\text{M}$ phi-embedding) và \texttt{lstm\_l3\_h1024} ($3\text{ tầng} \times 1024$, $25{,}18\text{M}$ phi-embedding, khớp trực tiếp quy mô $25{,}17\text{M}$ phi-embedding của Mini-GPT chính).
+
+\input{sections/03c_method_design}
+
+\subsection{Phân định phần tự cài đặt và sử dụng công cụ AI}
+\label{sec:method-impl-split}
+Tuân thủ quy định học thuật của học phần, Bảng~\ref{tab:self-vs-lib} phân định rõ các thành phần do nhóm tự cài đặt từ đầu, các thư viện nền tảng được phép sử dụng và các cài đặt chỉ dùng để kiểm chứng đối chiếu. Ngoài ra, nhóm có sử dụng trợ lý lập trình AI hỗ trợ cấu trúc mã, viết unit test và khung LaTeX; toàn bộ quá trình sử dụng, phạm vi áp dụng và kết quả kiểm chứng lại từng hàm đều được ghi nhật ký đầy đủ trong thư mục \texttt{docs/ai\_usage/} (tách theo từng thành viên) kèm trong mã nguồn.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lp{2.85cm}p{2.15cm}@{}}
+\toprule
+\textbf{Hạng mục} & \textbf{Nhóm tự cài đặt} & \textbf{Thư viện / Đối chiếu} \\
+\midrule
+Dữ liệu & Làm sạch NFC, lọc, dedup SHA-256, chia tập, \texttt{.bin}, leakage & \texttt{datasets}, \texttt{zstandard}, \texttt{numpy} \\
+Tokenizer & \texttt{ByteTokenizer}, \texttt{CustomBPE} (heap + cache) & \texttt{regex}; đối chiếu HF \texttt{tokenizers} \\
+Mini-GPT & \texttt{Causal\-Self\-Attention}, \texttt{MLP}, \texttt{Block}, train, \texttt{generate} & PyTorch autograd; đối chiếu SDPA \\
+Baselines & Đếm \texttt{NGramLM}, cell \texttt{LSTMLM}, hàm \texttt{nll} chung & Đối chiếu khớp với \texttt{nn.LSTM} \\
+Đánh giá & \texttt{distinct-$n$}, tỷ lệ lặp $n$-gram, hàm \texttt{score\_generation} & Python stdlib \\
+\bottomrule
+\end{tabular}
+\caption{Phân định các mô-đun tự cài đặt và thư viện/công cụ đối chiếu trong dự án.}
+\label{tab:self-vs-lib}
+\end{table}

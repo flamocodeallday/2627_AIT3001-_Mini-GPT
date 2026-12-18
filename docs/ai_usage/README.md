@@ -7,7 +7,7 @@
 | Thành viên | Phạm vi | File |
 |---|---|---|
 | TV1 | Corpus & tokenizer (`src/data/`) | [`role1_data.md`](role1_data.md) |
-| TV2 (Todd) | Mô hình GPT & vòng huấn luyện (`src/model/`, `src/train/`) | [`role2_gpt.md`](role2_gpt.md) |
+| TV2 | Mô hình GPT & vòng huấn luyện (`src/model/`, `src/train/`) | [`role2_gpt.md`](role2_gpt.md) |
 | TV3 (Quang) | Baseline, đánh giá & scaling (`src/eval/`) | [`role3_eval.md`](role3_eval.md) |
 
 ## Quy ước ghi

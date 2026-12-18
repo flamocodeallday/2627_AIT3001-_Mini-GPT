@@ -5,7 +5,7 @@
     python -m src.train.train --config configs/gpt/scaling.yaml --preset scale_3m
     python -m src.train.train --config configs/gpt/main_30m.yaml --resume checkpoints/<run_id>/last.pt
 
-Who wrote what: `train_step` is Todd's exercise (bài 11). Everything else is scaffolding.
+Who wrote what: `train_step` do TV2 tự cài (bài 11); phần còn lại là khung hạ tầng do AI dựng.
 Budget (decision C): tokens = tokens_per_param x N_non_emb unless `max_steps` / `tokens` is set.
 """
 
@@ -35,7 +35,7 @@ from src.train.schedule import get_lr
 
 
 # --------------------------------------------------------------------------------------
-# Todd's exercise
+# TV2 tự cài
 # --------------------------------------------------------------------------------------
 # Optional model.* keys in the yaml that override the preset's architecture (ablation, plan section 7).
 ARCH_KEYS = ("pos_type", "norm_type", "mlp_type", "mlp_hidden", "rope_theta")
@@ -63,7 +63,7 @@ def train_step(
     Returns {"loss": mean un-scaled loss over micro-batches (float), "grad_norm": pre-clip norm (float)}.
     With grad_accum_steps=4 and quarter-size batches the update must equal 1 step on the full batch.
     """
-    # TODO(todd) bài 11
+    # TV2 tự cài (bài 11)
     optimizer.zero_grad(set_to_none=True)
 
     total_loss = 0.0

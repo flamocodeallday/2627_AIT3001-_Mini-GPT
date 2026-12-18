@@ -1,9 +1,9 @@
 # Ablation kiến trúc 7M — tổng hợp (đợt 1, 4/12/2026)
 
-Nguồn: `run_ablation_log_20261204.ipynb` (notebook đã chạy, giữ nguyên output).
-Eval chính thức = Cell 7 (toàn bộ `val`, 2.775.100 token, ctx 512). tok/s = Cell 8.
+Nguồn: `notebooks/03_ablation_arch_7m.ipynb` (notebook đã chạy, giữ nguyên output).
+Eval chính thức = output mục 7 của notebook (toàn bộ `val`, 2.775.100 token, ctx 512). tok/s = mục 8.
 Train JSON: `train_abl_*_7m.json` trong thư mục này. Các file eval `abl_*_val.json` của đợt 1 bị lưu ở `/content` nên đã mất;
-notebook mới (`run_ablation.ipynb`) lưu eval lên Drive và tạo lại chúng.
+kết quả chính thức là bảng in ra ở output mục 7 của notebook.
 
 Điều kiện chung: `scale_7m` (6L×320, 5 head), v1_bpe8192, 147.587.072 token (2.252 bước), batch 65.536 tok, AdamW (0,9; 0,95), wd 0,1,
 lr 6e-4 → 6e-5 cosine, warmup 3%, seed 42, NVIDIA L4, bf16, **không** `--compile`, commit `270294d`, `dirty = False`.

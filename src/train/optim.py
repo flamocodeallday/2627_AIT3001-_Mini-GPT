@@ -9,7 +9,7 @@ import torch.nn as nn
 
 
 def split_decay_params(model: nn.Module) -> tuple[list[nn.Parameter], list[nn.Parameter]]:
-    """Split trainable parameters into (decay, no_decay). Exercise for Todd (bài 10).
+    """Split trainable parameters into (decay, no_decay). Tự cài bởi TV2 (bài 10).
 
     Convention for this project:
       * decay:    every parameter with 2 or more dimensions (Linear weights, embeddings;

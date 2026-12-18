@@ -1,0 +1,13 @@
+% ===== TV2 (Phạm Quang Minh): Thiết kế thí nghiệm =====
+% Được \input từ sections/03_method.tex, ngay sau mục Baselines.
+\subsection{Thiết kế thí nghiệm}
+\label{sec:method-design}
+Sau khi có mô hình chính, nhóm đặt bốn câu hỏi thực nghiệm, mỗi câu tương ứng một trục thí nghiệm:
+\begin{itemize}
+\setlength{\itemsep}{1pt}
+    \item \textbf{Q1 -- So sánh họ mô hình:} Ở cùng điều kiện, Transformer khai thác ngữ cảnh tốt hơn $n$-gram và LSTM đến mức nào? (Mục~\ref{sec:exp-main-results}, \ref{sec:analysis-errors})
+    \item \textbf{Q2 -- Mở rộng mô hình:} Loss giảm theo $N_{\text{non-emb}}$ có theo dạng lũy thừa không? Năm điểm từ $1{,}33\text{M}$ đến $25{,}17\text{M}$ (Bảng~\ref{tab:gpt-config}) đều dùng $D = 20 \times N_{\text{non-emb}}$. (Mục~\ref{sec:analysis-model-scaling})
+    \item \textbf{Q3 -- Mở rộng dữ liệu:} Ở ngân sách token cố định, việc lặp lại dữ liệu ảnh hưởng thế nào? (Mục~\ref{sec:analysis-data-scaling})
+    \item \textbf{Q4 -- Ablation kiến trúc:} Thay khối GPT-2 bằng các thành phần của họ LLaMA (RoPE, RMSNorm, SwiGLU) có giảm loss ở cùng ngân sách không, và thành phần nào đóng góp chính? (Mục~\ref{sec:analysis-ablation})
+\end{itemize}
+Để kết luận chỉ đến từ biến số đang xét, mọi thí nghiệm giữ cố định: cùng bộ \texttt{v1\_bpe8192} (khóa bằng \texttt{tokenizer\_hash}), cùng ngữ cảnh \texttt{ctx = 512} khi huấn luyện và khi đánh giá, cùng hàm \texttt{nll} của khung đánh giá chung, và cùng quy ước đếm tham số phi-embedding \citep{kaplan-etal-2020-scaling}. Cách so sánh giữa các họ mô hình tách riêng hai yếu tố \emph{kiến trúc} và \emph{lượng dữ liệu}. LSTM chạy chậm hơn GPT khoảng $10$ lần vì phải xử lý tuần tự $512$ bước, nên không thể huấn luyện tới $504\text{M}$ token. Vì vậy nhóm đối chiếu \texttt{LSTM 3L$\times$1024} với checkpoint mốc của GPT chính tại cùng $49{,}15\text{M}$ token và cùng $\approx 25\text{M}$ tham số phi-embedding. Tập \texttt{test} được đóng băng và chỉ chấm một lần sau khi chốt mọi mô hình; mọi lựa chọn trong quá trình phát triển đều dựa trên \texttt{val}. Ngoài PPL và BPC, nhóm đo loss theo vị trí trong cửa sổ ngữ cảnh để thấy mỗi mô hình dùng ngữ cảnh xa đến đâu, và đo \texttt{distinct-$n$}/\texttt{rep-$n$} cho chất lượng sinh.
