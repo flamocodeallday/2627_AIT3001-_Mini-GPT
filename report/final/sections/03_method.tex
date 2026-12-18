@@ -5,14 +5,14 @@
 Hệ thống gồm ba giai đoạn nối tiếp, mỗi giai đoạn giao tiếp với giai đoạn sau qua một ``hợp đồng'' dữ liệu cố định (\texttt{.bin} \texttt{uint16} kèm \texttt{meta.json} và \texttt{tokenizer\_hash}):
 \begin{enumerate}
 \setlength{\itemsep}{1pt}
-    \item \textbf{Dữ liệu (Mục~\ref{sec:method-data}):} Wikipedia tiếng Việt trên Hugging Face được làm sạch, lọc, khử trùng lặp và chia tập, sau đó huấn luyện bộ tách từ BPE tự cài đặt rồi đóng gói. Nhóm phát hành hai phiên bản. Bản \texttt{v0\_byte} (tách theo byte, $V = 257$, $10/1/1\text{ MB}$) được phát hành sớm để mã GPT, các baseline và bộ chấm điểm viết và kiểm thử song song khi BPE chưa xong; mọi số đo trên \texttt{v0} được gắn cờ \texttt{debug} và không đưa vào báo cáo. Bản \texttt{v1\_bpe8192} là dữ liệu chính thức cho mọi kết quả.
+    \item \textbf{Dữ liệu (Mục~\ref{sec:method-data}):} Wikipedia tiếng Việt trên Hugging Face được làm sạch, lọc, khử trùng lặp và chia tập, sau đó huấn luyện bộ tách từ BPE tự cài đặt rồi đóng gói. Mọi kết quả trong báo cáo dùng bản \texttt{v1\_bpe8192}.
     \item \textbf{Mô hình (Mục~\ref{sec:method-gpt}):} cài đặt Mini-GPT, kiểm thử từng mô-đun, rồi huấn luyện mô hình chính trên \texttt{v1\_bpe8192}.
     \item \textbf{Thực nghiệm (Mục~\ref{sec:method-baselines}, \ref{sec:method-design}):} so sánh với $n$-gram và LSTM, mở rộng theo mô hình và dữ liệu, và ablation kiến trúc, tất cả trên cùng giao thức đánh giá.
 \end{enumerate}
 
 \subsection{Tiền xử lý dữ liệu và Bộ tách từ \texttt{CustomBPE}}
 \label{sec:method-data}
-Để bảo đảm công bằng tuyệt đối cho toàn bộ các mô hình trong nghiên cứu, mọi thực nghiệm đều sử dụng chung một quy trình xử lý dữ liệu dạng luồng (\textit{streaming}) theo thứ tự bất biến: \textit{chuẩn hóa $\rightarrow$ lọc chất lượng $\rightarrow$ khử trùng lặp $\rightarrow$ chia tập $\rightarrow$ huấn luyện tokenizer (chỉ trên tập \texttt{train}) $\rightarrow$ đóng gói nhị phân}.
+Để bảo đảm tính công bằng cho toàn bộ các mô hình trong nghiên cứu, mọi thực nghiệm đều sử dụng chung một quy trình xử lý dữ liệu dạng luồng (\textit{streaming}) theo thứ tự bất biến: \textit{chuẩn hóa $\rightarrow$ lọc chất lượng $\rightarrow$ khử trùng lặp $\rightarrow$ chia tập $\rightarrow$ huấn luyện tokenizer (chỉ trên tập \texttt{train}) $\rightarrow$ đóng gói nhị phân}.
 
 Ở bước \texttt{normalize\_text}, từng bài viết thô từ \texttt{wikimedia/wikipedia} (\texttt{20231101.vi}) \citep{wikimedia-wikipedia-2023} được chuẩn hóa về Unicode dựng sẵn \textbf{NFC}, xóa các ký tự điều khiển vô hình (\texttt{Cc}, \texttt{Cf}, ngoại trừ \texttt{\textbackslash n} và \texttt{\textbackslash t}), làm sạch thẻ HTML/markup bảng biểu Wiki, cắt bỏ $7$ tiêu đề mục cuối bài tiếng Việt khi nằm ở đầu dòng (\textit{Xem thêm, Tham khảo, Chú thích, Liên kết ngoài, Đọc thêm, Tài liệu tham khảo, Nguồn}) và thu gọn khoảng trắng thừa mà vẫn giữ cấu trúc đoạn văn (\texttt{\textbackslash n\textbackslash n}). Tiếp theo, \texttt{filter\_documents} giữ lại các bài có độ dài sau chuẩn hóa $\ge 250$ ký tự, tỷ lệ ký tự hợp lệ $\ge 0{,}85$ và tỷ lệ chữ cái Latinh/tiếng Việt $\ge 0{,}45$. Khâu \texttt{dedup\_exact} băm SHA-256 trên chuỗi UTF-8 sạch để loại bỏ bài trùng lặp trước khi \texttt{split\_by\_document} chia ngẫu nhiên theo tài liệu bằng \texttt{seed = 42} (tỷ lệ $98\% / 1\% / 1\%$).
 
@@ -47,7 +47,7 @@ Tuân thủ quy định học thuật của học phần, Bảng~\ref{tab:self-v
 \textbf{Hạng mục} & \textbf{Nhóm tự cài đặt} & \textbf{Thư viện / Đối chiếu} \\
 \midrule
 Dữ liệu & Làm sạch NFC, lọc, dedup SHA-256, chia tập, \texttt{.bin}, leakage & \texttt{datasets}, \texttt{zstandard}, \texttt{numpy} \\
-Tokenizer & \texttt{ByteTokenizer}, \texttt{CustomBPE} (heap + cache) & \texttt{regex}; đối chiếu HF \texttt{tokenizers} \\
+Tokenizer & \texttt{CustomBPE} (heap + cache) & \texttt{regex}; đối chiếu HF \texttt{tokenizers} \\
 Mini-GPT & \texttt{Causal\-Self\-Attention}, \texttt{MLP}, \texttt{Block}, train, \texttt{generate} & PyTorch autograd; đối chiếu SDPA \\
 Baselines & Đếm \texttt{NGramLM}, cell \texttt{LSTMLM}, hàm \texttt{nll} chung & Đối chiếu khớp với \texttt{nn.LSTM} \\
 Đánh giá & \texttt{distinct-$n$}, tỷ lệ lặp $n$-gram, hàm \texttt{score\_generation} & Python stdlib \\

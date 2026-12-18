@@ -41,7 +41,8 @@ Pipeline dữ liệu tuân thủ đúng thứ tự bất biến:
     --inspect-out /content/drive/MyDrive/minigpt/interim/sample_50_inspect.txt
   ```
 
-### Bước 2: Phát hành bản debug `v0_byte` (10 MB train / 1 MB val / 1 MB test)
+#### Dữ liệu kiểm thử nhanh (smoke test)
+Bản `v0_byte` (`10 MB train / 1 MB val / 1 MB test`) chỉ dùng cho smoke test và kiểm thử nhanh pipeline trên CPU:
 ```bash
 python -m scripts.pack_data \
   --config configs/data.yaml \
@@ -159,6 +160,36 @@ python -m scripts.build_scaling_subsets \
 ```
 *(Tự động hoán vị cố định theo `seed`, cắt lồng nhau `10% ⊂ 25% ⊂ 50% ⊂ 100%`, dùng chung `val.bin`, `test.bin`, `tokenizer.json` của `v1_bpe8192`, và chạy verify hash/EOS. Xem thiết kế thí nghiệm chi tiết tại [docs/data_scaling_plan.md](docs/data_scaling_plan.md).)*
 
+### Chạy lại thí nghiệm Data Scaling (`scale_7m`, cố định $D = 147{,}587{,}072$ token)
+```bash
+# 1) Huấn luyện 4 mốc trên GPU L4/A100 (--compile): frac0.10, frac0.25, frac0.50 và mốc 100% (v1_bpe8192)
+for FRAC in 0.10 0.25 0.50; do
+  python -m src.train.train \
+    --config configs/gpt/scaling.yaml --preset scale_7m \
+    --data_dir data/processed/v1_bpe8192_frac${FRAC} \
+    --out_dir runs/checkpoints --log_dir runs/logs --results_dir results \
+    --run_id ds_scale7m_frac${FRAC} --device cuda --compile
+done
+
+python -m src.train.train \
+  --config configs/gpt/scaling.yaml --preset scale_7m \
+  --data_dir data/processed/v1_bpe8192 \
+  --out_dir runs/checkpoints --log_dir runs/logs --results_dir results \
+  --run_id ds_scale7m_frac1.00 --device cuda --compile
+
+# 2) Đánh giá chính thức trên toàn bộ val.bin cho cả 4 mốc
+for RUN_ID in ds_scale7m_frac0.10 ds_scale7m_frac0.25 ds_scale7m_frac0.50 ds_scale7m_frac1.00; do
+  python -m scripts.run_eval_all \
+    --data_dir data/processed/v1_bpe8192 --split val --ctx 512 \
+    --skip_uniform --skip_ngram \
+    --gpt_ckpt runs/checkpoints/${RUN_ID}/last.pt --gpt_name ${RUN_ID} \
+    --save_dir results/data_scaling
+done
+
+# 3) Vẽ đồ thị & xuất bảng tổng hợp Data Scaling
+python -m scripts.plot_data_scaling
+```
+
 ---
 
 ## Đánh giá sinh văn bản & Báo cáo LaTeX (ACL)
@@ -174,9 +205,7 @@ python -m scripts.build_scaling_subsets \
     --out-md results/sampling_metrics.md
   ```
   *(Hỗ trợ cả `.jsonl` lẫn `.json`, nhiều file đầu vào cùng lúc, tự tách tiền tố `prompt` nếu record chỉ có `full_text`, và tùy chọn `--unit token --tokenizer-path .../tokenizer.json`.)*
-- **Báo cáo ACL (XeLaTeX + BibTeX):**
-  - Báo cáo Milestone 4 trang: [report/milestone/](report/milestone/README.md)
-  - Báo cáo Cuối kỳ 8 trang: [report/final/](report/final/README.md) (đã viết hoàn chỉnh `Introduction`, `Related Work`, phần `Data`/`CustomBPE`/`Data Scaling` và `Limitations` dữ liệu)
+- **Báo cáo ACL (XeLaTeX + BibTeX):** [report/final/](report/final/README.md)
 
 ---
 
