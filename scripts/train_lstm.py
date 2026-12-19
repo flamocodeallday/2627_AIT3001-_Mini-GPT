@@ -146,7 +146,7 @@ def train_lstm(args):
             writer.add_scalar("val/perplexity", val_metrics.perplexity, step)
             writer.add_scalar("val/bpc", val_metrics.bpc, step)
             print(
-                f"  >>> [EVAL Step {step}] Val Loss: {val_metrics.avg_nll:.4f} | "
+                f"  [Eval step {step}] Val Loss: {val_metrics.avg_nll:.4f} | "
                 f"PPL: {val_metrics.perplexity:.2f} | BPC: {val_metrics.bpc:.4f} "
                 f"[{val_metrics.tag}]"
             )

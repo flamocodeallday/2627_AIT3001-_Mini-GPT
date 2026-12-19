@@ -4,13 +4,13 @@ import sys
 
 
 def _run(cmd):
-    print("\n>>> Running:", " ".join(cmd))
+    print("\nRunning:", " ".join(cmd))
     subprocess.run(cmd, check=True)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Pipeline đa nền tảng (Windows/Linux/Colab) cho Thành viên 3: baseline, eval, scaling"
+        description="Pipeline đa nền tảng (Windows/Linux/Colab): baseline LSTM, đánh giá và scaling"
     )
     parser.add_argument("--data_dir", type=str, default="data/processed/v1_bpe8192")
     parser.add_argument("--ctx", type=int, default=512)

@@ -25,10 +25,7 @@ LSTM_SCALING_PRESETS = [
 
 
 def plot_scaling_curve(records: list, out_png: str, arch: str):
-    """
-    Vẽ đồ thị Model Scaling L(N) trên thang log-log.
-    Theo kế hoạch tuần 3 (mục 3.3): chỉ fit đường Power-Law khi có >= 4 điểm và ghi rõ số điểm fit.
-    """
+    """Vẽ đồ thị Model Scaling L(N) trên thang log-log; chỉ fit Power-Law khi đủ >= 4 điểm."""
     non_emb = np.array([r["non_embedding_params"] for r in records], dtype=np.float64)
     val_loss = np.array([r["val_loss"] for r in records], dtype=np.float64)
     order = np.argsort(non_emb)
@@ -79,20 +76,55 @@ def plot_scaling_curve(records: list, out_png: str, arch: str):
     print(f"Đã lưu biểu đồ Scaling Law tại: {out_png} ({alpha_msg})")
 
 
+def _evaluate_gpt_checkpoint(
+    ds: DatasetBundle,
+    ckpt_path: str,
+    name: str,
+    model_builder,
+    ctx: int,
+    eval_max_tokens,
+    save_dir: str,
+    train_time_sec: float = 0.0,
+) -> Dict[str, Any]:
+    """Đánh giá một checkpoint GPT trên toàn bộ split val và đóng gói bản ghi scaling."""
+    adapter = GPTAdapter.from_checkpoint(ckpt_path, model_builder=model_builder, name=name)
+    metrics = evaluate_model(
+        adapter,
+        ds,
+        split="val",
+        ctx=ctx,
+        max_tokens=eval_max_tokens,
+        save_dir=save_dir,
+    )
+    n_non_emb = metrics.params["non_embedding_params"]
+    tokens_seen = metrics.train_tokens or 0
+    return {
+        "arch": "gpt",
+        "name": name,
+        "checkpoint": ckpt_path,
+        "total_params": metrics.params["total_params"],
+        "non_embedding_params": n_non_emb,
+        "tokens_seen": tokens_seen,
+        "tokens_per_non_emb_param": round(tokens_seen / max(1, n_non_emb), 2) if tokens_seen else None,
+        "approx_flops": 6 * n_non_emb * tokens_seen if tokens_seen else None,
+        "val_loss": metrics.avg_nll,
+        "val_ppl": metrics.perplexity,
+        "val_bpc": metrics.bpc,
+        "eval_tokens": metrics.num_tokens,
+        "is_full_split": metrics.is_full_split,
+        "tag": metrics.tag,
+        "train_config": metrics.train_config,
+        "hardware": metrics.hardware,
+        "git_commit": metrics.git_commit,
+        "git_dirty": metrics.git_dirty,
+        "train_time_sec": train_time_sec,
+    }
+
+
 def _run_gpt_scaling_orchestrator(ds: DatasetBundle, args) -> List[Dict[str, Any]]:
-    """
-    Điều phối Scaling GPT (Điểm 1 kế hoạch tuần 3):
-    Gọi trực tiếp `src.train.train` với `configs/gpt/scaling.yaml` cho từng preset,
-    sau đó đánh giá checkpoint cuối ngân sách (`last.pt`) bằng `evaluate_model` trên toàn bộ val.
-    """
-    try:
-        from src.model import PRESETS, SCALING_LADDER  # type: ignore
-        from src.train.checkpoint import gpt_model_builder  # type: ignore
-    except ImportError as exc:
-        raise RuntimeError(
-            "Không thể import src.model / src.train.checkpoint của TV2. "
-            "Hãy đồng bộ từ nhánh main trước khi chạy --arch gpt."
-        ) from exc
+    """Huấn luyện từng preset GPT qua src.train.train và chấm last.pt trên toàn bộ tập val."""
+    from src.model import PRESETS, SCALING_LADDER
+    from src.train.checkpoint import gpt_model_builder
 
     selected = args.presets if args.presets else list(SCALING_LADDER[:3])
     for name in selected:
@@ -108,7 +140,7 @@ def _run_gpt_scaling_orchestrator(ds: DatasetBundle, args) -> List[Dict[str, Any
 
         t0 = time.time()
         if args.eval_only and os.path.exists(last_ckpt):
-            print(f"\n>>> [EVAL-ONLY] Dùng checkpoint có sẵn: {last_ckpt}")
+            print(f"\n[eval-only] Dùng checkpoint có sẵn: {last_ckpt}")
         else:
             cmd = [
                 sys.executable,
@@ -134,53 +166,29 @@ def _run_gpt_scaling_orchestrator(ds: DatasetBundle, args) -> List[Dict[str, Any
             if args.resume and os.path.exists(last_ckpt):
                 cmd.extend(["--resume", last_ckpt])
 
-            print(f"\n>>> [GPT Scaling] Gọi src.train.train cho preset '{name}':\n  {' '.join(cmd)}")
+            print(f"\n[GPT Scaling] Train preset '{name}': {' '.join(cmd)}")
             subprocess.run(cmd, check=True)
 
         train_time_sec = round(time.time() - t0, 1)
         if not os.path.exists(last_ckpt):
-            raise FileNotFoundError(f"Không tìm thấy checkpoint cuối ngân sách last.pt tại: {last_ckpt}")
+            raise FileNotFoundError(f"Không tìm thấy checkpoint last.pt tại: {last_ckpt}")
 
-        # Điểm 3 & 4: Đánh giá chính thức last.pt bằng evaluate_model trên toàn bộ val
-        adapter = GPTAdapter.from_checkpoint(last_ckpt, model_builder=gpt_model_builder, name=name)
-        metrics = evaluate_model(
-            adapter,
+        rec = _evaluate_gpt_checkpoint(
             ds,
-            split="val",
+            last_ckpt,
+            name,
+            gpt_model_builder,
             ctx=args.ctx,
-            max_tokens=args.eval_max_tokens,
+            eval_max_tokens=args.eval_max_tokens,
             save_dir=args.save_dir,
+            train_time_sec=train_time_sec,
         )
-        n_non_emb = metrics.params["non_embedding_params"]
-        tokens_seen = metrics.train_tokens or 0
-        rec = {
-            "arch": "gpt",
-            "name": name,
-            "checkpoint": last_ckpt,
-            "total_params": metrics.params["total_params"],
-            "non_embedding_params": n_non_emb,
-            "tokens_seen": tokens_seen,
-            "tokens_per_non_emb_param": round(tokens_seen / max(1, n_non_emb), 2) if tokens_seen else None,
-            "approx_flops": 6 * n_non_emb * tokens_seen if tokens_seen else None,
-            "val_loss": metrics.avg_nll,
-            "val_ppl": metrics.perplexity,
-            "val_bpc": metrics.bpc,
-            "eval_tokens": metrics.num_tokens,
-            "is_full_split": metrics.is_full_split,
-            "tag": metrics.tag,
-            "train_config": metrics.train_config,
-            "hardware": metrics.hardware,
-            "git_commit": metrics.git_commit,
-            "git_dirty": metrics.git_dirty,
-            "train_time_sec": train_time_sec,
-        }
         records.append(rec)
         print(
-            f"[GPT | {name:<10}] N_non_emb={n_non_emb:>10,} | D={tokens_seen:>11,} | "
+            f"[GPT | {name:<10}] N_non_emb={rec['non_embedding_params']:>10,} | D={rec['tokens_seen']:>11,} | "
             f"Val Loss={rec['val_loss']:.4f} | PPL={rec['val_ppl']:.2f} | BPC={rec['val_bpc']:.4f}"
         )
 
-    # Tùy chọn ghép thêm checkpoint ngoài (ví dụ main_30m/last.pt của TV2) để đủ >= 4 điểm vẽ/fit
     for extra_spec in args.extra_gpt_ckpts:
         if "=" in extra_spec:
             extra_name, extra_path = extra_spec.split("=", 1)
@@ -188,40 +196,20 @@ def _run_gpt_scaling_orchestrator(ds: DatasetBundle, args) -> List[Dict[str, Any
             extra_name = os.path.basename(os.path.dirname(extra_spec)) or "gpt_extra"
             extra_path = extra_spec
         if not os.path.exists(extra_path):
-            print(f"[Cảnh báo] Không tìm thấy extra checkpoint: {extra_path}, bỏ qua.")
+            print(f"[Cảnh báo] Không tìm thấy checkpoint: {extra_path}, bỏ qua.")
             continue
-        adapter = GPTAdapter.from_checkpoint(extra_path, model_builder=gpt_model_builder, name=extra_name)
-        metrics = evaluate_model(
-            adapter,
-            ds,
-            split="val",
-            ctx=args.ctx,
-            max_tokens=args.eval_max_tokens,
-            save_dir=args.save_dir,
+        records.append(
+            _evaluate_gpt_checkpoint(
+                ds,
+                extra_path,
+                extra_name,
+                gpt_model_builder,
+                ctx=args.ctx,
+                eval_max_tokens=args.eval_max_tokens,
+                save_dir=args.save_dir,
+                train_time_sec=0.0,
+            )
         )
-        n_non_emb = metrics.params["non_embedding_params"]
-        tokens_seen = metrics.train_tokens or 0
-        records.append({
-            "arch": "gpt",
-            "name": extra_name,
-            "checkpoint": extra_path,
-            "total_params": metrics.params["total_params"],
-            "non_embedding_params": n_non_emb,
-            "tokens_seen": tokens_seen,
-            "tokens_per_non_emb_param": round(tokens_seen / max(1, n_non_emb), 2) if tokens_seen else None,
-            "approx_flops": 6 * n_non_emb * tokens_seen if tokens_seen else None,
-            "val_loss": metrics.avg_nll,
-            "val_ppl": metrics.perplexity,
-            "val_bpc": metrics.bpc,
-            "eval_tokens": metrics.num_tokens,
-            "is_full_split": metrics.is_full_split,
-            "tag": metrics.tag,
-            "train_config": metrics.train_config,
-            "hardware": metrics.hardware,
-            "git_commit": metrics.git_commit,
-            "git_dirty": metrics.git_dirty,
-            "train_time_sec": 0.0,
-        })
 
     return records
 

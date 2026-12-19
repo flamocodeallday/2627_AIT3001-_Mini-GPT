@@ -9,34 +9,14 @@ from src.eval.gpt_adapter import GPTAdapter
 
 
 def _build_gpt_from_src_model(cfg):
-    """Tải lớp GPT từ src.train.checkpoint.gpt_model_builder (hoặc src.model) của Thành viên 2."""
-    try:
-        from src.train.checkpoint import gpt_model_builder  # type: ignore
+    """Khởi tạo GPT từ builder dùng chung của repo."""
+    from src.train.checkpoint import gpt_model_builder
 
-        return gpt_model_builder(cfg)
-    except ImportError:
-        pass
-
-    try:
-        from src.model.config import GPTConfig  # type: ignore
-        import src.model as model_pkg  # type: ignore
-    except ImportError as exc:
-        raise RuntimeError(
-            "Không thể import src.model (code của TV2 chưa có trên nhánh này). "
-            "Hãy merge nhánh TV2 trước khi đánh giá --gpt_ckpt."
-        ) from exc
-
-    gpt_cls = getattr(model_pkg, "GPT", None) or getattr(model_pkg, "MiniGPT", None)
-    if gpt_cls is None:
-        from src.model.gpt import GPT as gpt_cls  # type: ignore
-
-    if isinstance(cfg, dict):
-        cfg = GPTConfig.from_dict(cfg) if hasattr(GPTConfig, "from_dict") else GPTConfig(**cfg)
-    return gpt_cls(cfg)
+    return gpt_model_builder(cfg)
 
 
 def export_summary_tables(results: List[EvalMetrics], out_prefix: str):
-    """Xuất bảng so sánh dạng Markdown và CSV cho báo cáo ACL."""
+    """Xuất bảng so sánh dạng Markdown và CSV."""
     if not results:
         print("[Cảnh báo] Không có kết quả nào để xuất bảng.")
         return
@@ -112,7 +92,7 @@ def main():
     )
     parser.add_argument("--lstm_ckpt", type=str, default=None, help="Đường dẫn 1 checkpoint LSTM")
     parser.add_argument("--lstm_ckpts", type=str, nargs="*", default=[], help="Danh sách checkpoint LSTM")
-    parser.add_argument("--gpt_ckpt", type=str, default=None, help="Đường dẫn checkpoint GPT của TV2")
+    parser.add_argument("--gpt_ckpt", type=str, default=None, help="Đường dẫn checkpoint GPT")
     parser.add_argument("--gpt_name", type=str, default="mini_gpt")
     parser.add_argument("--save_dir", type=str, default="results")
     args = parser.parse_args()
@@ -120,38 +100,37 @@ def main():
     ds = DatasetBundle(args.data_dir)
     all_results: List[EvalMetrics] = []
 
-    # 0. Kiểm thử an toàn Uniform Baseline (PPL = vocab_size)
     if not args.skip_uniform:
         print(f"Đang đánh giá Uniform Baseline (PPL kỳ vọng = {ds.vocab_size})...")
         uniform = UniformLM(vocab_size=ds.vocab_size, tokenizer_hash=ds.tokenizer_hash)
-        res_uni = evaluate_model(
-            uniform,
-            ds,
-            split=args.split,
-            ctx=args.ctx,
-            max_tokens=args.eval_max_tokens,
-            save_dir=args.save_dir,
-        )
-        all_results.append(res_uni)
-
-    # 1. Baseline N-gram (n=3 và n=4 với Interpolated Kneser-Ney smoothing)
-    if not args.skip_ngram:
-        train_tokens = ds.get_split_tokens("train")
-        for order in [3, 4]:
-            print(f"Đang huấn luyện & đánh giá N-gram (order={order}, fit={args.ngram_train_tokens:,} tokens)...")
-            ngram = NGramLM(order=order, vocab_size=ds.vocab_size, tokenizer_hash=ds.tokenizer_hash)
-            ngram.fit(train_tokens, max_train_tokens=args.ngram_train_tokens)
-            res = evaluate_model(
-                ngram,
+        all_results.append(
+            evaluate_model(
+                uniform,
                 ds,
                 split=args.split,
                 ctx=args.ctx,
                 max_tokens=args.eval_max_tokens,
                 save_dir=args.save_dir,
             )
-            all_results.append(res)
+        )
 
-    # 2. Baseline LSTM (hỗ trợ cả LSTM nhỏ và LSTM lớn lstm_l3_h1024)
+    if not args.skip_ngram:
+        train_tokens = ds.get_split_tokens("train")
+        for order in [3, 4]:
+            print(f"Đang huấn luyện & đánh giá N-gram (order={order}, fit={args.ngram_train_tokens:,} tokens)...")
+            ngram = NGramLM(order=order, vocab_size=ds.vocab_size, tokenizer_hash=ds.tokenizer_hash)
+            ngram.fit(train_tokens, max_train_tokens=args.ngram_train_tokens)
+            all_results.append(
+                evaluate_model(
+                    ngram,
+                    ds,
+                    split=args.split,
+                    ctx=args.ctx,
+                    max_tokens=args.eval_max_tokens,
+                    save_dir=args.save_dir,
+                )
+            )
+
     lstm_paths: List[str] = list(args.lstm_ckpts)
     if args.lstm_ckpt and args.lstm_ckpt not in lstm_paths:
         lstm_paths.insert(0, args.lstm_ckpt)
@@ -160,19 +139,19 @@ def main():
         if os.path.exists(ckpt_path):
             print(f"Đang đánh giá LSTM từ checkpoint: {ckpt_path}...")
             lstm = LSTMLM.from_checkpoint(ckpt_path)
-            res_lstm = evaluate_model(
-                lstm,
-                ds,
-                split=args.split,
-                ctx=args.ctx,
-                max_tokens=args.eval_max_tokens,
-                save_dir=args.save_dir,
+            all_results.append(
+                evaluate_model(
+                    lstm,
+                    ds,
+                    split=args.split,
+                    ctx=args.ctx,
+                    max_tokens=args.eval_max_tokens,
+                    save_dir=args.save_dir,
+                )
             )
-            all_results.append(res_lstm)
         else:
             print(f"[Cảnh báo] Không tìm thấy checkpoint LSTM tại {ckpt_path}, bỏ qua.")
 
-    # 3. Mô hình GPT chính của TV2
     if args.gpt_ckpt:
         if os.path.exists(args.gpt_ckpt):
             print(f"Đang đánh giá GPT từ checkpoint: {args.gpt_ckpt}...")
@@ -181,15 +160,16 @@ def main():
                 model_builder=_build_gpt_from_src_model,
                 name=args.gpt_name,
             )
-            res_gpt = evaluate_model(
-                gpt_adapter,
-                ds,
-                split=args.split,
-                ctx=args.ctx,
-                max_tokens=args.eval_max_tokens,
-                save_dir=args.save_dir,
+            all_results.append(
+                evaluate_model(
+                    gpt_adapter,
+                    ds,
+                    split=args.split,
+                    ctx=args.ctx,
+                    max_tokens=args.eval_max_tokens,
+                    save_dir=args.save_dir,
+                )
             )
-            all_results.append(res_gpt)
         else:
             print(f"[Cảnh báo] Không tìm thấy checkpoint GPT tại {args.gpt_ckpt}, bỏ qua.")
 

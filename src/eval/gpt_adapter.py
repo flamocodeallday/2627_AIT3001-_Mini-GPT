@@ -3,17 +3,43 @@ from typing import Dict, Tuple, Optional, Callable, Any
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
-from .base import BaseLanguageModel
+from .base import BaseLanguageModel, chunked_causal_nll
+
+
+def _resolve_train_tokens(ckpt: Dict[str, Any], cfg: Any, train_cfg: Any) -> Optional[int]:
+    """Trích xuất số token đã train từ trường trực tiếp, budget hoặc công thức step * tokens_per_step."""
+    if ckpt.get("train_tokens") is not None:
+        return int(ckpt["train_tokens"])
+    if not isinstance(train_cfg, dict):
+        return None
+
+    direct = train_cfg.get("tokens_seen") or train_cfg.get("train_tokens")
+    if direct is not None:
+        return int(direct)
+
+    budget = train_cfg.get("budget")
+    if isinstance(budget, dict):
+        if "step" in ckpt and budget.get("tokens_per_step"):
+            return int(ckpt["step"]) * int(budget["tokens_per_step"])
+        if budget.get("total_tokens"):
+            return int(budget["total_tokens"])
+
+    if "step" in ckpt:
+        nested = (train_cfg.get("config") or {}).get("train", {}) if isinstance(train_cfg.get("config"), dict) else {}
+        bs = train_cfg.get("batch_size") or nested.get("batch_size")
+        ga = train_cfg.get("grad_accum_steps", train_cfg.get("grad_accum", nested.get("grad_accum_steps", 1)))
+        blk = (
+            train_cfg.get("block_size")
+            or train_cfg.get("ctx")
+            or (cfg.get("block_size") if isinstance(cfg, dict) else getattr(cfg, "block_size", None))
+        )
+        if bs and blk:
+            return int(int(ckpt["step"]) * int(bs) * int(ga) * int(blk))
+    return None
 
 
 class GPTAdapter(BaseLanguageModel):
-    """
-    Adapter bọc mô hình GPT của Thành viên 2 vào giao diện BaseLanguageModel.
-    Tuân thủ Hợp đồng giao diện v0:
-      - forward(idx, targets=None) -> (logits, loss)
-      - checkpoint: {state_dict, config, tokenizer_meta, step, val_loss}
-    """
+    """Adapter bọc mô hình GPT về cùng giao diện BaseLanguageModel."""
 
     def __init__(
         self,
@@ -30,53 +56,11 @@ class GPTAdapter(BaseLanguageModel):
 
     @torch.no_grad()
     def nll(self, token_ids: np.ndarray, ctx: int = 512, batch_size: int = 32) -> Tuple[float, int]:
-        """Tính tổng Negative Log-Likelihood (nats) trên chuỗi token_ids."""
-        self.model.eval()
-        n = len(token_ids)
-        if n <= 1:
-            return 0.0, 0
-
-        num_chunks = (n - 1) // ctx
-        total_nll = 0.0
-        total_tokens = 0
-
-        if num_chunks > 0:
-            usable = num_chunks * ctx
-            x_all = torch.from_numpy(token_ids[:usable].astype(np.int64)).view(num_chunks, ctx)
-            y_all = torch.from_numpy(token_ids[1 : usable + 1].astype(np.int64)).view(num_chunks, ctx)
-
-            for start in range(0, num_chunks, batch_size):
-                xb = x_all[start : start + batch_size].to(self.device)
-                yb = y_all[start : start + batch_size].to(self.device)
-                logits, _ = self.model(xb, targets=None)
-                chunk_nll = F.cross_entropy(
-                    logits.reshape(-1, self.vocab_size),
-                    yb.reshape(-1),
-                    reduction="sum",
-                )
-                total_nll += float(chunk_nll.item())
-                total_tokens += int(yb.numel())
-
-        rem_start = num_chunks * ctx
-        if rem_start < n - 1:
-            xr = torch.from_numpy(token_ids[rem_start : n - 1].astype(np.int64)).unsqueeze(0).to(self.device)
-            yr = torch.from_numpy(token_ids[rem_start + 1 : n].astype(np.int64)).unsqueeze(0).to(self.device)
-            logits, _ = self.model(xr, targets=None)
-            rem_nll = F.cross_entropy(
-                logits.reshape(-1, self.vocab_size),
-                yr.reshape(-1),
-                reduction="sum",
-            )
-            total_nll += float(rem_nll.item())
-            total_tokens += int(yr.numel())
-
-        return total_nll, total_tokens
+        """Tính tổng NLL (nats) trên chuỗi token_ids theo các đoạn không chồng lấn độ dài `ctx`."""
+        return chunked_causal_nll(self.model, token_ids, self.vocab_size, ctx=ctx, batch_size=batch_size, device=self.device)
 
     def count_params(self) -> Dict[str, int]:
-        """
-        Gọi count_params(exclude_embeddings=...) của Thành viên 2 nếu có,
-        hoặc tự động đếm theo chuẩn Kaplan et al. (2020).
-        """
+        """Đếm tổng tham số và tham số phi-embedding theo Kaplan et al. (2020)."""
         if hasattr(self.model, "count_params") and callable(self.model.count_params):
             sig = inspect.signature(self.model.count_params)
             if "exclude_embeddings" in sig.parameters:
@@ -86,10 +70,9 @@ class GPTAdapter(BaseLanguageModel):
 
         unique_params = {id(p): p for p in self.model.parameters() if p.requires_grad}
         total = sum(p.numel() for p in unique_params.values())
-        emb_params = 0
-        for name, mod in self.model.named_modules():
-            if isinstance(mod, nn.Embedding):
-                emb_params += mod.weight.numel()
+        emb_params = sum(
+            mod.weight.numel() for _, mod in self.model.named_modules() if isinstance(mod, nn.Embedding)
+        )
         return {
             "total_params": int(total),
             "non_embedding_params": int(max(0, total - emb_params)),
@@ -103,7 +86,7 @@ class GPTAdapter(BaseLanguageModel):
         name: str = "mini_gpt",
         device: Optional[str] = None,
     ) -> "GPTAdapter":
-        """Load checkpoint chuẩn của nhóm và trích xuất tokenizer_hash để kiểm tra an toàn."""
+        """Nạp checkpoint GPT kèm tokenizer_hash và thông số huấn luyện."""
         ckpt = torch.load(ckpt_path, map_location=device or "cpu", weights_only=False)
         cfg = ckpt["config"]
         tok_meta = ckpt.get("tokenizer_meta", {})
@@ -120,29 +103,6 @@ class GPTAdapter(BaseLanguageModel):
             device=device,
         )
         train_cfg = ckpt.get("train_config") or ckpt.get("train_args") or {}
-        train_tokens = ckpt.get("train_tokens")
-        if train_tokens is None and isinstance(train_cfg, dict):
-            train_tokens = train_cfg.get("tokens_seen") or train_cfg.get("train_tokens")
-            if train_tokens is None:
-                budget = train_cfg.get("budget")
-                if isinstance(budget, dict):
-                    if "step" in ckpt and budget.get("tokens_per_step"):
-                        train_tokens = int(ckpt["step"]) * int(budget["tokens_per_step"])
-                    elif budget.get("total_tokens"):
-                        train_tokens = int(budget["total_tokens"])
-            if train_tokens is None and "step" in ckpt:
-                step = int(ckpt["step"])
-                nested_train = (train_cfg.get("config") or {}).get("train", {}) if isinstance(train_cfg.get("config"), dict) else {}
-                bs = train_cfg.get("batch_size") or nested_train.get("batch_size")
-                ga = train_cfg.get("grad_accum_steps", train_cfg.get("grad_accum", nested_train.get("grad_accum_steps", 1)))
-                blk = (
-                    train_cfg.get("block_size")
-                    or train_cfg.get("ctx")
-                    or (cfg.get("block_size") if isinstance(cfg, dict) else getattr(cfg, "block_size", None))
-                )
-                if bs and blk:
-                    train_tokens = int(step * int(bs) * int(ga) * int(blk))
-
-        adapter.train_tokens = int(train_tokens) if train_tokens is not None else None
+        adapter.train_tokens = _resolve_train_tokens(ckpt, cfg, train_cfg)
         adapter.train_config = dict(train_cfg) if isinstance(train_cfg, dict) else {}
         return adapter

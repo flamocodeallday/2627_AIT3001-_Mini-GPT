@@ -9,7 +9,7 @@ from src.eval.gpt_adapter import GPTAdapter
 
 
 class DummyGPT(nn.Module):
-    """Mô hình GPT giả lập tuân thủ Hợp đồng giao diện v0 để kiểm thử GPTAdapter."""
+    """Mô hình GPT giả lập tối giản để kiểm thử GPTAdapter."""
 
     def __init__(self, vocab_size: int, n_embd: int = 32, block_size: int = 128, uniform_logits: bool = False):
         super().__init__()
@@ -115,7 +115,7 @@ def test_gpt_adapter_from_checkpoint_and_hash_check(tmp_path):
 
 
 def test_gpt_adapter_with_real_tv2_gpt_and_checkpoint(tmp_path):
-    """Kiểm thử tích hợp trực tiếp GPTAdapter với GPT thật và save_checkpoint của TV2."""
+    """Kiểm thử tích hợp GPTAdapter với lớp GPT và checkpoint thật của nhóm."""
     from src.model import GPT, make_config, estimate_params
     from src.train.checkpoint import save_checkpoint, gpt_model_builder
 
