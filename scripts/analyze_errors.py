@@ -334,7 +334,7 @@ def plot_position_loss_curve(
     losses_by_model: Dict[str, np.ndarray], out_png: str, ctx: int
 ):
     """Vẽ đường NLL trung bình theo vị trí ngữ cảnh (1..ctx) cho N-gram, LSTM và GPT."""
-    plt.figure(figsize=(8, 4.8), dpi=150)
+    plt.figure(figsize=(7.6, 4.8), dpi=300)
     window = max(1, min(8, ctx // 16))
     colors = ["#7f7f7f", "#ff7f0e", "#1f77b4", "#2ca02c"]
 
@@ -355,14 +355,23 @@ def plot_position_loss_curve(
             color=colors[idx % len(colors)],
         )
 
-    plt.xlabel("Vị trí token trong đoạn ngữ cảnh (1 .. ctx)", fontsize=11)
-    plt.ylabel("Cross-Entropy Loss (nats)", fontsize=11)
-    plt.title(f"Phân tích Loss theo Độ dài Ngữ cảnh (ctx={ctx})", fontsize=12, fontweight="bold")
+    plt.xlabel("Vị trí token trong đoạn ngữ cảnh (1 .. ctx)", fontsize=11.5)
+    plt.ylabel("Cross-Entropy Loss (nats)", fontsize=11.5)
+    plt.title(f"Phân tích Loss theo Độ dài Ngữ cảnh (ctx={ctx})", fontsize=12.5, fontweight="bold", pad=28)
+    plt.tick_params(axis="both", labelsize=10)
     plt.grid(True, linestyle=":", alpha=0.6)
-    plt.legend(frameon=True)
+    # Đặt chú thích ngang phía trên khung đồ thị để không che đường cong nào
+    plt.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.01),
+        ncol=min(3, max(1, len(losses_by_model))),
+        frameon=True,
+        fontsize=9.5,
+        columnspacing=1.0,
+    )
     plt.tight_layout()
     os.makedirs(os.path.dirname(out_png) or ".", exist_ok=True)
-    plt.savefig(out_png)
+    plt.savefig(out_png, bbox_inches="tight")
     plt.close()
 
 

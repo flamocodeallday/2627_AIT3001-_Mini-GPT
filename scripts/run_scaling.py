@@ -33,8 +33,16 @@ def plot_scaling_curve(records: list, out_png: str, arch: str):
     val_loss = val_loss[order]
     sorted_records = [records[i] for i in order]
 
-    plt.figure(figsize=(7, 5), dpi=150)
-    plt.loglog(non_emb, val_loss, "o-", markersize=8, color="#1f77b4", label="Observed Val Loss (last.pt)")
+    plt.figure(figsize=(6.4, 4.4), dpi=300)
+    plt.loglog(
+        non_emb,
+        val_loss,
+        "o-",
+        markersize=7,
+        linewidth=2.0,
+        color="#1f77b4",
+        label="Observed Val Loss (last.pt)",
+    )
 
     alpha_msg = "chưa fit (< 4 điểm)"
     if len(records) >= 4:
@@ -42,36 +50,49 @@ def plot_scaling_curve(records: list, out_png: str, arch: str):
         log_l = np.log10(val_loss)
         slope, intercept = np.polyfit(log_n, log_l, 1)
         alpha = -slope
-        n_grid = np.logspace(np.log10(non_emb.min() * 0.8), np.log10(non_emb.max() * 1.2), 100)
+        n_grid = np.logspace(np.log10(non_emb.min() * 0.8), np.log10(non_emb.max() * 1.25), 100)
         l_fit = (10 ** intercept) * (n_grid ** slope)
         plt.loglog(
             n_grid,
             l_fit,
             "--",
             color="#d62728",
-            linewidth=2,
+            linewidth=2.0,
             label=f"Power-law fit ({len(records)} điểm, $\\alpha_N = {alpha:.4f}$)",
         )
         alpha_msg = f"alpha_N = {alpha:.4f} ({len(records)} điểm)"
 
+    # Đặt nhãn so le trên/dưới đường nối để không đè lên chấm tròn và đường hồi quy
+    label_offsets = {
+        "scale_1m": ((8, 5), "left", "bottom"),
+        "scale_3m": ((8, 5), "left", "bottom"),
+        "scale_7m": ((-8, -10), "right", "top"),
+        "scale_15m": ((-8, -10), "right", "top"),
+        "main_30m": ((0, 10), "center", "bottom"),
+    }
     for r in sorted_records:
+        xytext, ha, va = label_offsets.get(r["name"], ((8, 5), "left", "bottom"))
         plt.annotate(
             r["name"],
             (r["non_embedding_params"], r["val_loss"]),
             textcoords="offset points",
-            xytext=(0, 8),
-            ha="center",
-            fontsize=9,
+            xytext=xytext,
+            ha=ha,
+            va=va,
+            fontsize=10.5,
         )
 
+    plt.xlim(non_emb.min() * 0.72, non_emb.max() * 1.45)
+    plt.ylim(val_loss.min() * 0.90, val_loss.max() * 1.12)
     title_suffix = "GPT (Chính — D = 20×N_non-emb)" if arch == "gpt" else "LSTM (Đường so sánh phụ — lstm_aux)"
-    plt.xlabel("Non-Embedding Parameters ($N_{\\text{non-emb}}$)", fontsize=11)
-    plt.ylabel("Validation Cross-Entropy Loss (nats)", fontsize=11)
+    plt.xlabel("Non-Embedding Parameters ($N_{\\text{non-emb}}$)", fontsize=11.5)
+    plt.ylabel("Validation Cross-Entropy Loss (nats)", fontsize=11.5)
     plt.title(f"Model Scaling Law — {title_suffix}", fontsize=12, fontweight="bold")
+    plt.tick_params(axis="both", which="both", labelsize=10)
     plt.grid(True, which="both", linestyle=":", alpha=0.6)
-    plt.legend(frameon=True)
+    plt.legend(loc="upper right", frameon=True, fontsize=10)
     plt.tight_layout()
-    plt.savefig(out_png)
+    plt.savefig(out_png, bbox_inches="tight")
     plt.close()
     print(f"Đã lưu biểu đồ Scaling Law tại: {out_png} ({alpha_msg})")
 
