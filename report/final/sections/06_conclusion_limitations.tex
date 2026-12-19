@@ -1,15 +1,15 @@
 \section{Kết luận (Conclusion)}
 \label{sec:conclusion}
-Nhóm đã tự cài đặt trọn vẹn một pipeline tiền huấn luyện mô hình ngôn ngữ kiểu GPT cho tiếng Việt, từ làm sạch dữ liệu và bộ tách từ BPE đến kiến trúc, vòng huấn luyện, bộ chấm điểm và giải mã. Mô hình chính $30\text{M}$ tham số, huấn luyện $503{,}5\text{M}$ token trong $\approx 3$ giờ trên một GPU L4, đạt Test PPL $16{,}63$ (BPC $1{,}1738$), so với $47{,}16$ của LSTM và $129{,}00$ của 4-gram; ở cùng cỡ tham số và cùng lượng dữ liệu, GPT vẫn tốt hơn LSTM, và phân tích loss theo vị trí cho thấy chỉ GPT tiếp tục khai thác ngữ cảnh đến cuối cửa sổ $512$ token. Trên khung so sánh có kiểm soát, loss giảm theo hàm lũy thừa của kích thước mô hình ($\alpha_N = 0{,}2255$), việc lặp dữ liệu chỉ gây hại rõ khi vượt $\approx 4$ epoch, và trong các thành phần của khối LLaMA, ở cỡ $7\text{M}$ chỉ RoPE mang lại cải thiện đo được ($-13{,}3\%$ PPL).
+Nhóm đã tự cài đặt một pipeline tiền huấn luyện mô hình ngôn ngữ kiểu GPT cho tiếng Việt, từ làm sạch dữ liệu và bộ tách từ BPE đến kiến trúc, vòng huấn luyện, bộ chấm điểm và giải mã. Mô hình chính $30\text{M}$ tham số, huấn luyện $503{,}5\text{M}$ token trong $\approx 3$ giờ trên một GPU L4, đạt Test PPL $16{,}63$ (BPC $1{,}1738$), so với $47{,}16$ của LSTM và $129{,}00$ của 4-gram; ở cùng cỡ tham số và cùng lượng dữ liệu, GPT tốt hơn LSTM, và phân tích loss theo vị trí cho thấy chỉ GPT tiếp tục khai thác ngữ cảnh đến cuối cửa sổ $512$ token. Trên khung so sánh có kiểm soát, loss giảm theo hàm lũy thừa của kích thước mô hình ($\alpha_N = 0{,}2255$), việc lặp dữ liệu chỉ gây hại rõ khi vượt $\approx 4$ epoch, và trong các thành phần của khối LLaMA, ở cỡ $7\text{M}$ chỉ RoPE mang lại cải thiện đo được ($-13{,}3\%$ PPL).
 
 \section*{Giới hạn (Limitations)}
 \label{sec:limitations}
 \begin{itemize}
 \setlength{\itemsep}{1pt}
     \item \textbf{Quy mô và miền dữ liệu:} Mô hình $30\text{M}$ chỉ được tiền huấn luyện trên Wikipedia tiếng Việt (văn phong bách khoa), không qua tinh chỉnh theo chỉ dẫn, và vẫn sinh thông tin sai về thực thể và mốc thời gian; mô hình chưa dùng được cho tác vụ thực tế.
-    \item \textbf{Độ tin cậy thống kê:} Mọi thí nghiệm chạy một seed với $\text{LR}_{\max}$ cố định. Ablation chỉ ở cỡ $7\text{M}$ và chưa tách riêng RMSNorm, SwiGLU; các cải tiến kiến trúc có thể không giữ lợi ích khi đổi quy mô \citep{narang-etal-2021-transformer}. Chưa huấn luyện mô hình trên các cỡ từ vựng $4{,}096$ và $16{,}384$ để so BPC; các tokenizer này đã được huấn luyện sẵn.
+    \item \textbf{Độ tin cậy thống kê:} Mọi thí nghiệm chạy một seed với $\text{LR}_{\max}$ cố định. Ablation chỉ ở cỡ $7\text{M}$ và chưa tách riêng RMSNorm, SwiGLU; các cải tiến kiến trúc có thể không giữ lợi ích khi đổi quy mô. Chưa huấn luyện mô hình trên các cỡ từ vựng $4{,}096$ và $16{,}384$ để so BPC; các tokenizer này đã được huấn luyện sẵn.
     \item \textbf{Tồn dư bài khung mẫu:} Khoảng $0{,}4\%$ bài ở \texttt{val}/\texttt{test} là bài sinh tự động theo khung cố định, có thể tương đồng cấu trúc với \texttt{train}.
-    \item \textbf{Thước đo tự động:} PPL, BPC và \texttt{distinct-$n$} không đo được độ đúng sự kiện hay mức ảo giác; điều này cần người đánh giá.
+    \item \textbf{Thước đo tự động:} PPL, BPC và distinct-$n$ không đo được độ đúng sự kiện hay mức ảo giác; điều này cần người đánh giá.
 \end{itemize}
 
 \section*{Đóng góp của thành viên}
@@ -20,15 +20,15 @@ Phân công và tỷ lệ đóng góp được trình bày ở Bảng~\ref{tab:c
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.5pt}
-\begin{tabular}{@{}p{2.3cm}p{3.85cm}r@{}}
+\begin{tabular}{@{}lp{4.15cm}r@{}}
 \toprule
 \textbf{Thành viên} & \textbf{Hạng mục phụ trách} & \textbf{Tỷ lệ} \\
 \midrule
-Phạm Quang Minh (24022410) & Nhóm trưởng; cài đặt \& huấn luyện Mini-GPT, ablation kiến trúc, \texttt{generate} & 37\% \\
-Trần Đức Quang (24022435) & Giao thức đánh giá, baseline $n$-gram \& LSTM tự viết cell, \textit{model scaling}, phân tích lỗi & 30\% \\
-Lê Tiến Thành (24022453) & Pipeline dữ liệu, \texttt{CustomBPE}, kiểm định leakage, tập con \textit{data scaling}, đo sampling, mục Data/Related Work & 33\% \\
+Phạm Quang Minh & Lên kế hoạch, quản lý tiến độ chung; cài đặt \& huấn luyện Mini-GPT, ablation kiến trúc, \texttt{generate} & 37\% \\
+Trần Đức Quang & Giao thức đánh giá, baseline $n$-gram \& LSTM tự viết cell, \textit{model scaling}, phân tích lỗi & 30\% \\
+Lê Tiến Thành & Pipeline dữ liệu, \texttt{CustomBPE}, kiểm định leakage, tập con \textit{data scaling}, đo sampling, mục Data/Related Work & 33\% \\
 \bottomrule
 \end{tabular}
-\caption{Phân công trách nhiệm và tỷ lệ đóng góp của từng thành viên (\textit{chốt tỷ lệ cuối ở Tuần 6}).}
+\caption{Phân công trách nhiệm và tỷ lệ đóng góp của từng thành viên.}
 \label{tab:contributions}
 \end{table}

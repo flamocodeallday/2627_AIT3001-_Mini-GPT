@@ -29,7 +29,7 @@ Ràng buộc tuân thủ: không dùng `nn.LSTM` / `nn.LSTMCell` hay thư viện
 | Vận hành Colab Pro | Quản lý Google Drive + GPU (T4/L4); trực tiếp huấn luyện `lstm_l2_h256`, `lstm_l3_h1024`, 4 điểm GPT scaling (`scale_1m`, `scale_3m`, `scale_7m`, `scale_15m` với `--resume` từ T4 sang L4); chấm official toàn bộ `val` (7 mô hình), phân tích lỗi 3 mô hình trên `val`, và chấm **1 lần duy nhất** trên tập `test.bin` đóng băng sau khi TV2 xác nhận freeze |
 | Git & rà soát kết quả | Quản lý nhánh `feat/tv3-gpt-scaling` (`merge`, `commit`, `push`), rà soát từng file JSON/PNG kết quả (`is_full_split: true`, `git_dirty: false`) và kiểm chứng số liệu trước khi đưa vào báo cáo |
 
-Mức độ AI hỗ trợ, ghi trung thực:
+Mức độ AI hỗ trợ:
 
 - **Lõi N-gram & LSTM (`src/eval/ngram.py`, `src/eval/lstm.py`):** sinh viên nắm và tự cài đặt logic lõi Kneser-Ney và `CustomLSTMCell`; AI hỗ trợ tối ưu đếm $n$-gram bằng NumPy bit-packing, sửa lỗi chuẩn hóa `continuation_unique_next`, và bổ sung lưu/nạp `optimizer_state_dict` để `--resume`.
 - **Khung đánh giá, adapter, script CLI & test (`base.py`, `gpt_adapter.py`, `scripts/`, `tests/`):** AI viết khung và mã triển khai theo đặc tả giao thức chung; sinh viên đọc lại, chạy kiểm thử và trực tiếp vận hành toàn bộ thí nghiệm trên Colab Pro.

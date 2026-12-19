@@ -63,7 +63,7 @@ trong đó $M_{ij} = -\infty$ khi $j > i$. Logit đầu ra là $\mathrm{LN}(h_L)
 \end{figure}
 
 \paragraph{Lựa chọn thiết kế.}
-Nhóm dùng pre-norm để huấn luyện ổn định \citep{xiong-etal-2020-layer}, weight tying giữa nhúng và lớp đầu ra (tiết kiệm $4{,}19\text{M}$ tham số, $\approx 14\%$ mô hình chính) \citep{press-wolf-2017-using}, và khởi tạo $\mathcal{N}(0; 0{,}02)$ với các phép chiếu vào dòng phần dư chia thêm $\sqrt{2L}$ như GPT-2. Các lớp tuyến tính không dùng bias và không dùng dropout, vì mô hình chính chỉ duyệt $\approx 1{,}9$ epoch (Mục~\ref{sec:analysis-data-scaling}).
+Nhóm dùng pre-norm để huấn luyện ổn định, weight tying giữa nhúng và lớp đầu ra (tiết kiệm $4{,}19\text{M}$ tham số, $\approx 14\%$ mô hình chính), và khởi tạo $\mathcal{N}(0; 0{,}02)$ với các phép chiếu vào dòng phần dư chia thêm $\sqrt{2L}$ như GPT-2. Các lớp tuyến tính không dùng bias và không dùng dropout, vì mô hình chính chỉ duyệt $\approx 1{,}9$ epoch (Mục~\ref{sec:analysis-data-scaling}).
 
 \paragraph{Cấu hình.}
 Ngân sách $\approx 3$ giờ trên một GPU L4 ($\approx 47\text{k}$ tok/s) cùng luật $D = 20 \times N_{\text{non-emb}}$ cho $N_{\text{non-emb}} \approx 25\text{M}$, tức $\approx 30\text{M}$ tham số. Nhóm chọn $8$ tầng $\times 512$ với $d_h = 64$ như GPT-2; thang \textit{model scaling} chỉ thay $(L, C, H)$ và giữ $d_h = 64$ (Bảng~\ref{tab:gpt-config}).
@@ -88,4 +88,4 @@ Ngân sách $\approx 3$ giờ trên một GPU L4 ($\approx 47\text{k}$ tok/s) c�
 \end{table}
 
 \paragraph{Huấn luyện, sinh văn bản và kiểm chứng.}
-\texttt{train.bin} được đọc qua \texttt{np.memmap}; mỗi mẫu là một cửa sổ ngẫu nhiên $513$ token (được phép vắt qua \texttt{eos}). Weight decay chỉ áp lên tham số từ $2$ chiều trở lên \citep{loshchilov-hutter-2019-decoupled}; checkpoint lưu định kỳ để tiếp tục khi Colab ngắt phiên, kèm một checkpoint mốc tại $49{,}15\text{M}$ token để so với LSTM. Hàm \texttt{generate} hỗ trợ greedy, temperature, top-$k$ và top-$p$ \citep{holtzman-etal-2020-curious}. Unit test kiểm tra attention tự viết khớp với bản của PyTorch, mặt nạ nhân quả không để lộ token tương lai, số tham số khớp công thức và loss ban đầu $\approx \ln V$.
+\texttt{train.bin} được đọc qua \texttt{np.memmap}; mỗi mẫu là một cửa sổ ngẫu nhiên $513$ token (được phép vắt qua \texttt{eos}). Weight decay chỉ áp lên tham số từ $2$ chiều trở lên; checkpoint lưu định kỳ để tiếp tục khi Colab ngắt phiên, kèm một checkpoint mốc tại $49{,}15\text{M}$ token để so với LSTM. Hàm \texttt{generate} hỗ trợ greedy, temperature, top-$k$ và top-$p$ \citep{holtzman-etal-2020-curious}.

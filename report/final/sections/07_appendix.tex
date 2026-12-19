@@ -76,35 +76,36 @@ $n$-gram đếm trực tiếp từ \texttt{train.bin}, đóng gói $n$-gram vào
 \paragraph{Phân định tự cài đặt và thư viện.}
 Bảng~\ref{tab:self-vs-lib} phân định các thành phần nhóm tự cài đặt, thư viện được dùng và cài đặt chỉ dùng để đối chiếu. Nhóm sử dụng công cụ AI gồm Claude (Anthropic) và Antigravity cho các việc: lập kế hoạch và tra cứu tài liệu; sinh khung mã hạ tầng (nạp dữ liệu, vòng huấn luyện, đánh giá, script chạy thí nghiệm) và unit test; hỗ trợ gộp xung đột Git; soạn khung LaTeX và biên tập văn bản. Các thành phần cốt lõi của đề (attention nhân quả, khối Transformer, BPE, Kneser-Ney, ô LSTM) do thành viên tự cài hoặc đọc lại từng dòng và kiểm chứng bằng test đối chiếu (Bảng~\ref{tab:self-vs-lib}). Chi tiết theo từng thành viên nằm trong \texttt{docs/ai\_usage/}.
 
-\begin{table}[h]
+\begin{table*}[t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2pt}
-\begin{tabular}{@{}lp{2.85cm}p{2.15cm}@{}}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lp{8.3cm}p{5.4cm}@{}}
 \toprule
 \textbf{Hạng mục} & \textbf{Nhóm tự cài đặt} & \textbf{Thư viện / Đối chiếu} \\
 \midrule
 Dữ liệu & Làm sạch NFC, lọc, dedup SHA-256, chia tập, \texttt{.bin}, leakage & \texttt{datasets}, \texttt{zstandard}, \texttt{numpy} \\
-Tokenizer & \texttt{ByteTokenizer}, \texttt{CustomBPE} (heap + cache) & \texttt{regex}; đối chiếu HF \texttt{tokenizers} \\
-Mini-GPT & \texttt{Causal\-Self\-Attention}, \texttt{MLP}, \texttt{Block}, train, \texttt{generate} & PyTorch autograd; đối chiếu SDPA \\
+Tokenizer & \texttt{CustomBPE} (heap + cache) & \texttt{regex}; đối chiếu HF \texttt{tokenizers} \\
+Mini-GPT & \texttt{CausalSelfAttention}, \texttt{MLP}, \texttt{Block}, train, \texttt{generate} & PyTorch autograd; đối chiếu SDPA \\
 Baselines & Đếm \texttt{NGramLM}, cell \texttt{LSTMLM}, hàm \texttt{nll} chung & Đối chiếu khớp với \texttt{nn.LSTM} \\
 Đánh giá & \texttt{distinct-$n$}, tỷ lệ lặp $n$-gram, hàm \texttt{score\_generation} & Python stdlib \\
 \bottomrule
 \end{tabular}
 \caption{Phân định các mô-đun tự cài đặt và thư viện/công cụ đối chiếu.}
 \label{tab:self-vs-lib}
-\end{table}
+\end{table*}
 
 \section{Số liệu bổ sung}
 \label{app:extra-results}
+Bảng~\ref{tab:model-scaling} và Hình~\ref{fig:data-scaling} bổ sung số liệu cho Mục~\ref{sec:analysis-model-scaling} và~\ref{sec:analysis-data-scaling}; Bảng~\ref{tab:pos-loss} là số liệu của Hình~\ref{fig:pos-loss}.
 
-\begin{table}[h]
+\begin{table}[!htb]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
-\textbf{Preset} & $N_{\text{non-emb}}$ & \textbf{Tokens ($D$)} & \textbf{Steps} & \textbf{Val Loss} & \textbf{Val PPL} \\
+\textbf{Preset} & $N_{\text{non-emb}}$ & \textbf{$D$} & \textbf{Steps} & \textbf{Val Loss} & \textbf{Val PPL} \\
 \midrule
 \texttt{scale\_1m} & 1{,}33M & 26{,}61M & 406 & 5{,}3931 & 219{,}89 \\
 \texttt{scale\_3m} & 3{,}15M & 62{,}98M & 961 & 4{,}4361 & 84{,}44 \\
@@ -117,17 +118,17 @@ Baselines & Đếm \texttt{NGramLM}, cell \texttt{LSTMLM}, hàm \texttt{nll} chu
 \label{tab:model-scaling}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=0.95\columnwidth]{figures/data_scaling_scale7m.pdf}
 \caption{Val loss của \texttt{scale\_7m} theo số epoch dưới ngân sách cố định $147{,}59\text{M}$ token, đối chiếu ngưỡng $\approx 4$ epoch của \citet{muennighoff-etal-2023-scaling}.}
 \label{fig:data-scaling}
 \end{figure}
 
-\begin{table}[h]
+\begin{table}[!htb]
 \centering
-\footnotesize
-\setlength{\tabcolsep}{2.2pt}
+\scriptsize
+\setlength{\tabcolsep}{1.5pt}
 \begin{tabular}{@{}lrrrrrr@{}}
 \toprule
 \textbf{Mô hình} & \textbf{1--4} & \textbf{5--16} & \textbf{17--64} & \textbf{65--128} & \textbf{129--256} & \textbf{257--512} \\

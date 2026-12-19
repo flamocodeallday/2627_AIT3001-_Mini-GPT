@@ -5,7 +5,7 @@
 \label{sec:analysis-model-scaling}
 Năm cấu hình ở Bảng~\ref{tab:gpt-config} ($N_{\text{non-emb}}$ từ $1{,}33\text{M}$ đến $25{,}17\text{M}$) được huấn luyện với $D = 20 \times N_{\text{non-emb}}$. Validation loss giảm đơn điệu từ $5{,}393$ (PPL $219{,}9$) xuống $2{,}830$ (PPL $16{,}95$); khớp $\log_{10} L = -\alpha_N \log_{10} N + c$ trên $5$ điểm cho $\alpha_N = 0{,}2255$ (Hình~\ref{fig:model-scaling}; số liệu đầy đủ ở Bảng~\ref{tab:model-scaling}, Phụ lục~\ref{app:extra-results}).
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=0.9\columnwidth]{figures/scaling_law_gpt_v1_bpe8192.png}
 \caption{Đường \textit{model scaling} $L(N)$ trên thang log--log qua $5$ cỡ Mini-GPT ($\alpha_N = 0{,}2255$).}
@@ -16,7 +16,7 @@ Năm cấu hình ở Bảng~\ref{tab:gpt-config} ($N_{\text{non-emb}}$ từ $1{,
 \label{sec:analysis-data-scaling}
 Cố định cấu hình \texttt{scale\_7m} và ngân sách $147{,}59\text{M}$ token, nhóm chỉ thay tập huấn luyện ($100\%$ đến $10\%$), tức số epoch tăng từ $0{,}56$ lên $5{,}58$. Cả bốn run chạy trên cùng một GPU L4 (Bảng~\ref{tab:data-scaling-results}; đồ thị ở Hình~\ref{fig:data-scaling}, Phụ lục~\ref{app:extra-results}).
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.2pt}
@@ -44,7 +44,7 @@ Kết quả khớp với ngưỡng lặp dữ liệu của \citet{muennighoff-et
 \label{sec:analysis-sampling}
 Nhóm sinh $200$ token cho $20$ \textit{prompt} tiếng Việt đa lĩnh vực bằng Mini-GPT chính ($1$ mẫu/\textit{prompt} cho Greedy, $3$ mẫu/\textit{prompt} cho các chiến lược ngẫu nhiên) và báo trung bình theo mẫu của \texttt{distinct-$n$} và $\texttt{rep-}n = 1 - \texttt{distinct-}n$ ở mức từ (Bảng~\ref{tab:sampling-results}).
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \scriptsize
 \setlength{\tabcolsep}{1.4pt}
@@ -69,7 +69,7 @@ Greedy thoái hóa lặp nặng (\texttt{Rep-3} $= 0{,}844$). Các chiến lư�
 \paragraph{Lỗi theo loại token và tần suất.}
 Phân rã loss của Mini-GPT chính trên $200$ đoạn \texttt{val} ($102{,}400$ token; Bảng~\ref{tab:data-error-analysis}) cho thấy tên riêng giữa câu là nhóm khó nhất (PPL $44{,}70$, gấp đôi từ thường). Khi \texttt{CustomBPE} tách tên ngoại lai (\texttt{Cast|ellanos}), bất định dồn vào mảnh đầu, còn các mảnh nối tiếp dễ đoán (PPL $8{,}46$). Loss tăng đơn điệu theo độ hiếm: từ PPL $10{,}93$ ở $500$ token phổ biến nhất lên $132{,}75$ ở nhóm hạng $>5{,}000$. Một phần đỉnh lỗi ($>15$ nats) đến từ lỗi chính tả có sẵn trong Wikipedia (Phụ lục~\ref{app:top15-errors}).
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.2pt}
@@ -99,7 +99,7 @@ Hạng $>5{,}000$             &  2{,}7\% & 4{,}889 & 132{,}75 \\
 \paragraph{Sử dụng ngữ cảnh dài.}
 Trên cùng $200$ đoạn, loss của 4-gram đi ngang từ vị trí $5$; LSTM giảm trong $64$ token đầu rồi bão hòa quanh $3{,}85$--$3{,}88$ nats; chỉ Mini-GPT tiếp tục giảm đến cuối cửa sổ ($2{,}74$ nats ở dải $257$--$512$) (Hình~\ref{fig:pos-loss}; số liệu ở Bảng~\ref{tab:pos-loss}, Phụ lục~\ref{app:extra-results}). Khoảng cách GPT--LSTM lớn nhất ở các từ ASCII như tên nước ngoài và danh pháp khoa học ($3{,}03$ so với $4{,}54$ nats): khi một thực thể lặp lại trong đoạn, GPT sao chép được từ ngữ cảnh còn LSTM đã quên.
 
-\begin{figure}[t]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=0.9\columnwidth]{figures/error_analysis_pos_v1_bpe8192_val.png}
 \caption{Loss theo vị trí trong ngữ cảnh ($1 \dots 512$) của 4-gram, LSTM \texttt{3L$\times$1024} và Mini-GPT 30M.}

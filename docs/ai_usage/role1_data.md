@@ -26,7 +26,7 @@ Ràng buộc: `CustomBPE` tự cài bằng Python + `regex`, không dùng thư v
 | Chạy Colab & Drive | Chạy toàn bộ pipeline xử lý ~1,15 GiB Wikipedia, phát hành `v0_byte` và `v1_bpe8192` lên Drive; chạy 4 run Data Scaling trên GPU L4 + `--compile` (gồm chạy lại mốc `100%`), chạy Sampling và phân tích lỗi dữ liệu |
 | Git & báo cáo | Quản lý nhánh `feat/tv1-data-pipeline` (sync/merge với `main`, giữ nguyên phần TV2/TV3), kiểm tra số liệu trong `report/final/`, rà soát checklist cuối kỳ của nhóm trưởng |
 
-Mức độ AI hỗ trợ, ghi trung thực:
+Mức độ AI hỗ trợ:
 
 - **Đặc tả & quyết định:** sinh viên đặt yêu cầu đầu vào/đầu ra, chọn ngưỡng lọc, chọn cỡ từ vựng `8,192`, chọn cấu hình thí nghiệm và duyệt toàn bộ kết quả chạy.
 - **Code & test (`src/data/`, `sampling_metrics.py`, `scripts/`, `tests/`):** AI viết khung và mã triển khai theo đặc tả; sinh viên đọc lại cơ chế, chạy trên Colab Pro, kiểm tra log/số liệu và yêu cầu sửa khi có sai lệch.

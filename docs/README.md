@@ -4,6 +4,7 @@
 docs/
 ├── README.md            # file này: mục lục
 ├── eval_protocol.md     # (chung) quy chuẩn đánh giá, đếm tham số, ngân sách scaling. Do TV3 soạn
+├── data_scaling_plan.md # thiết kế thí nghiệm data scaling. Do TV1 soạn
 └── ai_usage/            # nhật ký dùng AI, mỗi thành viên một file
     ├── README.md
     ├── role1_data.md

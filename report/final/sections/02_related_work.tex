@@ -2,13 +2,13 @@
 \label{sec:related-work}
 
 \paragraph{Mô hình thống kê và mạng hồi quy.}
-Mô hình $n$-gram với làm mịn Kneser--Ney \citep{jurafsky-martin-2024-slp3} nhẹ và dễ diễn giải nhưng bị thưa dữ liệu khi tăng $n$ và không thấy ngữ cảnh ngoài cửa sổ $n-1$ token. LSTM \citep{hochreiter-schmidhuber-1997-lstm} mở rộng ngữ cảnh bằng trạng thái ẩn, nhưng phải xử lý tuần tự, khó song song hóa và phải nén toàn bộ lịch sử vào một vector kích thước cố định.
+Mô hình $n$-gram là một mô hình ngôn ngữ cổ điền \citep{jurafsky-martin-2024-slp3}, nhẹ và dễ diễn giải nhưng bị thưa dữ liệu khi tăng $n$ và không thấy ngữ cảnh ngoài cửa sổ $n-1$ token. Mô hình LSTM \citep{hochreiter-schmidhuber-1997-lstm} mở rộng ngữ cảnh bằng trạng thái ẩn, nhưng phải xử lý tuần tự, khó song song hóa và phải nén toàn bộ lịch sử vào một vector kích thước cố định.
 
 \paragraph{Transformer decoder và mô hình ngôn ngữ nhỏ.}
 Transformer \citep{vaswani-etal-2017-attention} thay phép lặp bằng self-attention, cho mọi vị trí truy cập trực tiếp các vị trí trước đó; GPT \citep{radford-etal-2019-language} dùng khối decoder với mặt nạ nhân quả để tiền huấn luyện tự hồi quy. TinyStories \citep{eldan-li-2023-tinystories} cho thấy mô hình vài triệu đến vài chục triệu tham số vẫn sinh văn bản mạch lạc trên ngữ liệu sạch, là cơ sở để nhóm thử nghiệm ở quy mô $\approx 30\text{M}$.
 
 \paragraph{Tách từ subword cho tiếng Việt.}
-BPE \citep{sennrich-etal-2016-neural} và SentencePiece \citep{kudo-richardson-2018-sentencepiece} cho từ vựng subword có kích thước kiểm soát được, tránh chuỗi quá dài của mức byte và OOV của mức từ. PhoBERT \citep{nguyen-nguyen-2020-phobert} nhấn mạnh vai trò của xử lý hình thái tiếng Việt trước BPE. Nhóm dùng Byte-level Regex-BPE giữ liền chữ cái và dấu tổ hợp, và so sánh các cỡ từ vựng theo độ nén (Phụ lục~\ref{app:vocab-benchmark}).
+BPE \citep{sennrich-etal-2016-neural} cho từ vựng subword có kích thước kiểm soát được, tránh chuỗi quá dài của mức byte và OOV của mức từ. PhoBERT \citep{nguyen-nguyen-2020-phobert} nhấn mạnh vai trò của xử lý hình thái tiếng Việt trước BPE. Nhóm dùng Byte-level Regex-BPE giữ liền chữ cái và dấu tổ hợp, và so sánh các cỡ từ vựng theo độ nén (Phụ lục~\ref{app:vocab-benchmark}).
 
 \paragraph{Quy luật mở rộng.}
 \citet{kaplan-etal-2020-scaling} cho thấy loss giảm theo hàm lũy thừa của số tham số phi-embedding $N$ và số token $D$; \citet{hoffmann-etal-2022-chinchilla} chỉ ra tỷ lệ tối ưu compute $D \approx 20 \times N$. Nhóm dùng luật này làm ngân sách chung cho các thí nghiệm mở rộng mô hình và dữ liệu.

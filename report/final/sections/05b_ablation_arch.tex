@@ -4,7 +4,7 @@
 
 Nhóm thay lần lượt ba thành phần của khối GPT-2 bằng phiên bản của họ LLaMA \citep{touvron-etal-2023-llama}: RoPE \citep{su-etal-2021-roformer} thay nhúng vị trí học được, RMSNorm \citep{zhang-sennrich-2019-root} thay LayerNorm, và SwiGLU \citep{shazeer-2020-glu} thay MLP (chiều ẩn hạ về $\approx 8C/3$ để giữ số tham số). Mỗi thành phần ứng với một cờ trong \texttt{GPTConfig}; giá trị mặc định tái tạo đúng mô hình gốc. Các run dùng cỡ \texttt{scale\_7m}, cố định $147{,}59\text{M}$ token, \texttt{seed = 42}, cùng một GPU L4; baseline được huấn luyện lại cùng đợt. Ba lần chạy baseline ở ba điều kiện phần cứng khác nhau lệch nhau tối đa $0{,}0020$ nats, nhóm dùng làm ngưỡng nhiễu.
 
-\begin{table}[t]
+\begin{table}[!htb]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{1.6pt}

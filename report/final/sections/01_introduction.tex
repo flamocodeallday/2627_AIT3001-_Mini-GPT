@@ -1,7 +1,7 @@
 \section{Giới thiệu (Introduction)}
 \label{sec:intro}
 
-Đề tài xây dựng từ đầu một mô hình ngôn ngữ tự hồi quy cỡ nhỏ kiểu GPT (\textit{mini-GPT}) cho tiếng Việt \citep{vaswani-etal-2017-attention,radford-etal-2019-language}, tự cài đặt toàn bộ chuỗi xử lý từ dữ liệu thô đến sinh văn bản, nhằm khảo sát mối liên hệ giữa tách từ, kiến trúc, kích thước mô hình và lượng dữ liệu ở quy mô tính toán nhỏ \citep{eldan-li-2023-tinystories}. Tiếng Việt có hai đặc thù cần xử lý riêng: khoảng trắng ngăn cách âm tiết chứ không phải từ, và dấu thanh Unicode dễ lẫn giữa hai chuẩn dựng sẵn (NFC) và tổ hợp (NFD).
+Đề tài xây dựng từ đầu một mô hình ngôn ngữ tự hồi quy cỡ nhỏ kiểu GPT (\textit{mini-GPT}) cho tiếng Việt \citep{vaswani-etal-2017-attention,radford-etal-2019-language}, tự cài đặt pipeline xử lý từ dữ liệu thô đến sinh văn bản, nhằm khảo sát mối liên hệ giữa tách từ, kiến trúc, kích thước mô hình và lượng dữ liệu ở quy mô tính toán nhỏ \citep{eldan-li-2023-tinystories}. Tiếng Việt có hai đặc thù cần xử lý riêng: khoảng trắng ngăn cách âm tiết chứ không phải từ, và dấu thanh Unicode dễ lẫn giữa hai chuẩn dựng sẵn (NFC) và tổ hợp (NFD).
 
 \paragraph{Phát biểu bài toán.}
 Bài toán là mô hình hóa ngôn ngữ nhân quả trên Wikipedia tiếng Việt \citep{wikimedia-wikipedia-2023}: với chuỗi token $x_{1:N}$ trên từ vựng cỡ $V$, cắt thành các cửa sổ $T = 512$, tìm $\theta$ cực tiểu $\mathcal{L}(\theta) = -\frac{1}{M}\sum_{t} \log P_\theta(x_{t+1} \mid x_{\le t})$. Thước đo chính là Perplexity (PPL) trên tập kiểm thử đóng băng; thước đo phụ là Bits-Per-Character (BPC), không phụ thuộc tokenizer, cùng \texttt{distinct-$n$} và tỷ lệ lặp $n$-gram cho chất lượng sinh.
@@ -10,6 +10,6 @@ Bài toán là mô hình hóa ngôn ngữ nhân quả trên Wikipedia tiếng Vi
 \begin{enumerate}
 \setlength{\itemsep}{1pt}
     \item Pipeline dữ liệu dạng luồng (chuẩn hóa NFC, lọc, khử trùng lặp trước khi chia tập) và bộ tách từ Byte-level Regex-BPE tự cài đặt (\texttt{CustomBPE}) giữ liền dấu tiếng Việt, có kiểm định không rò rỉ dữ liệu.
-    \item Tự cài đặt Mini-GPT $\approx 30\text{M}$ tham số cùng hai mô hình cơ sở ($n$-gram Kneser--Ney, LSTM tự viết cell), so sánh trên cùng giao thức đánh giá.
+    \item Tự cài đặt Mini-GPT $\approx 30\text{M}$ tham số cùng hai mô hình cơ sở ($n$-gram Kneser--Ney, LSTM tự viết cell), so sánh trên cùng phương thức đánh giá.
     \item Khảo sát có kiểm soát theo luật $D = 20 \times N_{\text{non-emb}}$ \citep{kaplan-etal-2020-scaling,hoffmann-etal-2022-chinchilla}: mở rộng mô hình, mở rộng dữ liệu, ablation kiến trúc (RoPE, RMSNorm, SwiGLU), kèm đánh giá chiến lược sinh và phân tích lỗi.
 \end{enumerate}

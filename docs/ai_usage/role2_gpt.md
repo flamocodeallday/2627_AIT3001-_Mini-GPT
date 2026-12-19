@@ -27,12 +27,6 @@ Ràng buộc: trong code lõi không dùng `F.scaled_dot_product_attention` hay 
 | Sinh văn bản | `filter_top_k`, `filter_top_p`, `sample_next_token` |
 | Huấn luyện | `get_lr`, `split_decay_params`, `train_step` |
 
-AI đóng vai trò gia sư. Nó giải thích khái niệm, đưa khung code có ô trống, đọc code sinh viên viết và chỉ ra lỗi. Mức độ AI đưa sẵn code, ghi trung thực:
-
-- **`MLP.forward`:** AI đưa đáp án (4 dòng).
-- **`Block.forward`:** AI đưa dòng residual của attention; sinh viên tự viết dòng của MLP.
-- **Attention, `GPT.forward`, `count_params`, top-k, top-p:** sinh viên tự điền vào khung có ô trống, sau đó AI review.
-- **`sample_next_token`, `generate`, `get_lr`, `split_decay_params`, `train_step`:** sinh viên tự viết.
 
 ## 3. Những gì đã hiểu và insight rút ra
 
@@ -103,14 +97,6 @@ Các lỗi code đã gặp và rút kinh nghiệm:
 | `configs/gpt/ablation_{rope,llama}.yaml` | 2 biến thể ở `scale_7m`, ngân sách cố định 147.587.072 token (= baseline) |
 | `scripts/generate.py` | Sinh văn bản từ checkpoint: nhiều prompt, file prompt, greedy/temperature/top-k/top-p, nhiều mẫu, seed, xuất JSONL |
 | `tests/test_llama_ablation.py`, `tests/test_generate_script.py` | Test mới; `tests/test_gpt.py` đổi ví dụ giá trị cấm từ `rope` sang `alibi` |
-
-**Các lựa chọn cần giải thích được khi vấn đáp:**
-- **SwiGLU hidden = 8C/3, làm tròn tới bội 32.** SwiGLU có 3 ma trận thay vì 2. Muốn giữ số tham số MLP bằng GELU (8C²) thì 3Ch = 8C², suy ra h = 8C/3. Ở `scale_7m` (C = 320): h = 864, non-emb 7,44M so với 7,38M (+0,8%).
-- **Cố định D theo token, không theo `tokens_per_param`,** để chênh 0,8% tham số không làm lệch ngân sách giữa các biến thể.
-- **RoPE không có tham số:** cos/sin là buffer `persistent=False`, không lưu vào checkpoint. Vì vậy số non-emb của biến thể RoPE bằng đúng baseline, còn tổng tham số giảm đúng `block_size × C` (bảng `pos_emb`).
-- **RoPE chỉ xoay q và k:** tích vô hướng ⟨R_m q, R_n k⟩ chỉ phụ thuộc m − n, nên attention thấy vị trí tương đối. v không cần xoay vì không tham gia tính điểm.
-- **RMSNorm** không trừ trung bình và không có bias, chỉ có gain; tính trong float32 rồi cast lại để ổn định khi chạy bf16.
-- **Tên `fc_out` cho down projection của SwiGLU** để scaled init GPT-2 (`std = 0.02/√(2L)`) vẫn áp dụng.
 
 **Kiểm chứng.** `pytest -q` toàn repo: 136 pass, 4 skip (skip có sẵn từ trước). Test mới kiểm: `count_params` khớp công thức cho 5 biến thể × 4 tổ hợp tie/bias; RMSNorm khớp công thức và `torch.nn.RMSNorm`; RoPE là phép quay (giữ chuẩn, đồng nhất ở vị trí 0) và tích q·k chỉ phụ thuộc vị trí tương đối; model vẫn nhân quả; loss ban đầu ≈ ln V; overfit 1 batch; generate với prompt dài hơn `block_size`; checkpoint cũ (trước khi thêm cờ) vẫn load. Smoke train `tiny_debug` + RoPE/RMSNorm/SwiGLU trên CPU 60 step: loss 9,04 (≈ ln 8192) xuống 7,27.
 
