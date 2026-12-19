@@ -3,7 +3,7 @@
 
 \subsection{Mở rộng mô hình (Model Scaling)}
 \label{sec:analysis-model-scaling}
-Năm cấu hình ở Bảng~\ref{tab:gpt-config} ($N_{\text{non-emb}}$ từ $1{,}33\text{M}$ đến $25{,}17\text{M}$) được huấn luyện với $D = 20 \times N_{\text{non-emb}}$. Validation loss giảm đơn điệu từ $5{,}393$ (PPL $219{,}9$) xuống $2{,}830$ (PPL $16{,}95$); khớp $\log_{10} L = -\alpha_N \log_{10} N + c$ trên $5$ điểm cho $\alpha_N = 0{,}2255$ (Hình~\ref{fig:model-scaling}; số liệu đầy đủ ở Bảng~\ref{tab:model-scaling}, Phụ lục~\ref{app:extra-results}).
+Năm cấu hình ở Bảng~\ref{tab:gpt-config} ($N_{\text{non-emb}}$ từ $1{,}33\text{M}$ đến $25{,}17\text{M}$) được huấn luyện với $D = 20 \times N_{\text{non-emb}}$. Validation loss giảm đơn điệu từ $5{,}393$ (PPL $219{,}9$) xuống $2{,}830$ (PPL $16{,}95$); khớp $\log_{10} L = -\alpha_N \log_{10} N + c$ trên $5$ điểm cho $\alpha_N = 0{,}2255$ (Hình~\ref{fig:model-scaling}; số liệu đầy đủ ở Bảng~\ref{tab:model-scaling}, Phụ lục~\ref{app:extra-results}). Do thí nghiệm tăng đồng thời cả $N_{\text{non-emb}}$ lẫn $D = 20N$ (tức compute $C \propto N^2$), $\alpha_N = 0{,}2255$ là hệ số mở rộng đồng thời theo tỷ lệ \textit{compute-optimal}, lớn hơn mức thuần tham số $\alpha_N \approx 0{,}076$ của \citet{kaplan-etal-2020-scaling} (giả định dữ liệu dư thừa cố định). Đường thực nghiệm hơi phẳng dần ở \texttt{main\_30m} vì dạng $L = c N^{-\alpha}$ chưa tách ngưỡng entropy không thể giảm $E$ trong $L(N) = E + A N^{-\alpha}$ \citep{hoffmann-etal-2022-chinchilla}, song điểm $30\text{M}$ vẫn tiếp tục giảm rõ và chưa chạm ngưỡng bão hòa.
 
 \begin{figure}[!htb]
 \centering
@@ -67,7 +67,7 @@ Greedy thoái hóa lặp nặng (\texttt{Rep-3} $= 0{,}844$). Các chiến lư�
 \subsection{Phân tích lỗi}
 \label{sec:analysis-errors}
 \paragraph{Lỗi theo loại token và tần suất.}
-Phân rã loss của Mini-GPT chính trên $200$ đoạn \texttt{val} ($102{,}400$ token; Bảng~\ref{tab:data-error-analysis}) cho thấy tên riêng giữa câu là nhóm khó nhất (PPL $44{,}70$, gấp đôi từ thường). Khi \texttt{CustomBPE} tách tên ngoại lai (\texttt{Cast|ellanos}), bất định dồn vào mảnh đầu, còn các mảnh nối tiếp dễ đoán (PPL $8{,}46$). Loss tăng đơn điệu theo độ hiếm: từ PPL $10{,}93$ ở $500$ token phổ biến nhất lên $132{,}75$ ở nhóm hạng $>5{,}000$. Một phần đỉnh lỗi ($>15$ nats) đến từ lỗi chính tả có sẵn trong Wikipedia (Phụ lục~\ref{app:top15-errors}).
+Phân rã loss của Mini-GPT chính trên $200$ đoạn \texttt{val} ($102{,}400$ token; Bảng~\ref{tab:data-error-analysis}) --- trong đó mảnh subword nối tiếp là token không mở đầu bằng khoảng trắng đi sau một từ, còn tên riêng giữa câu là từ mở đầu bằng chữ hoa không đứng ngay sau dấu kết thúc câu hay xuống dòng --- cho thấy tên riêng giữa câu là nhóm khó nhất (PPL $44{,}70$, gấp đôi từ thường). Khi \texttt{CustomBPE} tách tên ngoại lai (\texttt{Cast|ellanos}), bất định dồn vào mảnh đầu, còn các mảnh nối tiếp dễ đoán (PPL $8{,}46$). Loss tăng đơn điệu theo độ hiếm: từ PPL $10{,}93$ ở $500$ token phổ biến nhất lên $132{,}75$ ở nhóm hạng $>5{,}000$. Một phần đỉnh lỗi ($>15$ nats) đến từ lỗi chính tả có sẵn trong Wikipedia (Phụ lục~\ref{app:top15-errors}).
 
 \begin{table}[!htb]
 \centering
@@ -97,7 +97,7 @@ Hạng $>5{,}000$             &  2{,}7\% & 4{,}889 & 132{,}75 \\
 \end{table}
 
 \paragraph{Sử dụng ngữ cảnh dài.}
-Trên cùng $200$ đoạn, loss của 4-gram đi ngang từ vị trí $5$; LSTM giảm trong $64$ token đầu rồi bão hòa quanh $3{,}85$--$3{,}88$ nats; chỉ Mini-GPT tiếp tục giảm đến cuối cửa sổ ($2{,}74$ nats ở dải $257$--$512$) (Hình~\ref{fig:pos-loss}; số liệu ở Bảng~\ref{tab:pos-loss}, Phụ lục~\ref{app:extra-results}). Khoảng cách GPT--LSTM lớn nhất ở các từ ASCII như tên nước ngoài và danh pháp khoa học ($3{,}03$ so với $4{,}54$ nats): khi một thực thể lặp lại trong đoạn, GPT sao chép được từ ngữ cảnh còn LSTM đã quên.
+Trên cùng $200$ đoạn, loss của 4-gram đi ngang từ vị trí $5$; LSTM giảm trong $64$ token đầu rồi bão hòa quanh $3{,}85$--$3{,}88$ nats; chỉ Mini-GPT tiếp tục giảm đến cuối cửa sổ ($2{,}74$ nats ở dải $257$--$512$) (Hình~\ref{fig:pos-loss}; số liệu ở Bảng~\ref{tab:pos-loss}, Phụ lục~\ref{app:extra-results}). Khoảng cách GPT--LSTM lớn nhất ở các từ ASCII như tên nước ngoài và danh pháp khoa học ($3{,}03$ so với $4{,}54$ nats; Bảng~\ref{tab:token-cat-3models}, Phụ lục~\ref{app:extra-results}). Lưu ý mức chênh tuyệt đối này gộp cả lợi thế về lượng token huấn luyện ($503{,}5\text{M}$ so với $49{,}15\text{M}$), còn bằng chứng tách bạch cho năng lực ngữ cảnh dài nằm ở hình dạng đường cong sau vị trí $\sim 65$ (Hình~\ref{fig:pos-loss}), nơi chỉ GPT tiếp tục giảm loss khi thực thể lặp lại trong đoạn.
 
 \begin{figure}[!htb]
 \centering
@@ -107,4 +107,4 @@ Trên cùng $200$ đoạn, loss của 4-gram đi ngang từ vị trí $5$; LSTM 
 \end{figure}
 
 \paragraph{Lỗi khi sinh văn bản.}
-Với Greedy, cả ba họ mô hình đều rơi vào vòng lặp (\texttt{rep-3} $0{,}69$ ở 4-gram, $0{,}74$ ở LSTM, $0{,}89$--$0{,}94$ ở GPT); lấy mẫu nucleus đưa tỷ lệ này về gần $0$. Khi đó 4-gram sớm đứt mạch, LSTM trôi sang văn phong hành chính, còn GPT giữ cú pháp và bố cục Wikipedia tốt hơn nhưng vẫn ảo giác thực thể và mốc thời gian (ví dụ \textit{``Việt Nam\ldots{} nằm ở Đông Âu''}), và dễ trượt sang khuôn bài hành chính xã/phường vốn dày đặc trong dữ liệu. Ví dụ đầy đủ ở Phụ lục~\ref{app:samples}.
+Trên $5$ \textit{prompt} đối chiếu ba họ mô hình (sinh $64$ token, đo \texttt{rep-3} ở mức token BPE --- khác với trung bình mức từ trên $20$ \textit{prompt} $200$ token ở Bảng~\ref{tab:sampling-results}), giải mã Greedy đều rơi vào vòng lặp (\texttt{rep-3} đạt tới $0{,}69$ ở 4-gram, $0{,}74$ ở LSTM, $0{,}89$--$0{,}94$ ở GPT); lấy mẫu nucleus đưa tỷ lệ này về gần $0$. Khi đó 4-gram sớm đứt mạch, LSTM trôi sang văn phong hành chính, còn GPT giữ cú pháp và bố cục Wikipedia tốt hơn nhưng vẫn ảo giác thực thể và mốc thời gian (ví dụ \textit{``Việt Nam\ldots{} nằm ở Đông Âu''}), và dễ trượt sang khuôn bài hành chính xã/phường vốn dày đặc trong dữ liệu. Ví dụ đầy đủ ở Phụ lục~\ref{app:samples}.

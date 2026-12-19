@@ -2,7 +2,7 @@
 \label{sec:related-work}
 
 \paragraph{Mô hình thống kê và mạng hồi quy.}
-Mô hình $n$-gram là một mô hình ngôn ngữ cổ điền \citep{jurafsky-martin-2024-slp3}, nhẹ và dễ diễn giải nhưng bị thưa dữ liệu khi tăng $n$ và không thấy ngữ cảnh ngoài cửa sổ $n-1$ token. Mô hình LSTM \citep{hochreiter-schmidhuber-1997-lstm} mở rộng ngữ cảnh bằng trạng thái ẩn, nhưng phải xử lý tuần tự, khó song song hóa và phải nén toàn bộ lịch sử vào một vector kích thước cố định.
+Mô hình $n$-gram là một mô hình ngôn ngữ cổ điển \citep{jurafsky-martin-2024-slp3}, nhẹ và dễ diễn giải nhưng bị thưa dữ liệu khi tăng $n$ và không thấy ngữ cảnh ngoài cửa sổ $n-1$ token. Mô hình LSTM \citep{hochreiter-schmidhuber-1997-lstm} mở rộng ngữ cảnh bằng trạng thái ẩn, nhưng phải xử lý tuần tự, khó song song hóa và phải nén toàn bộ lịch sử vào một vector kích thước cố định.
 
 \paragraph{Transformer decoder và mô hình ngôn ngữ nhỏ.}
 Transformer \citep{vaswani-etal-2017-attention} thay phép lặp bằng self-attention, cho mọi vị trí truy cập trực tiếp các vị trí trước đó; GPT \citep{radford-etal-2019-language} dùng khối decoder với mặt nạ nhân quả để tiền huấn luyện tự hồi quy. TinyStories \citep{eldan-li-2023-tinystories} cho thấy mô hình vài triệu đến vài chục triệu tham số vẫn sinh văn bản mạch lạc trên ngữ liệu sạch, là cơ sở để nhóm thử nghiệm ở quy mô $\approx 30\text{M}$.

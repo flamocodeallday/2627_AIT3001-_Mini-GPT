@@ -71,7 +71,7 @@ Bảng~\ref{tab:top15-error-tokens} liệt kê $15$ vị trí có mất mát NLL
 Bước chuẩn hóa xóa ký tự điều khiển vô hình (nhóm Unicode \texttt{Cc}, \texttt{Cf}, trừ \texttt{\textbackslash n} và \texttt{\textbackslash t}), làm sạch thẻ HTML/bảng Wiki, cắt $7$ tiêu đề mục cuối bài khi nằm ở đầu dòng (\textit{Xem thêm, Tham khảo, Chú thích, Liên kết ngoài, Đọc thêm, Tài liệu tham khảo, Nguồn}) và thu gọn khoảng trắng nhưng giữ ngắt đoạn. Huấn luyện BPE đếm tần suất các cụm duy nhất, dùng chỉ mục đảo và max-heap cập nhật gia tăng; đóng gói dùng \textit{memoization cache} có giới hạn và xử lý song song theo lô (\texttt{ProcessPoolExecutor}). Mặc định (\texttt{allow\_special=False}) văn bản thường không bao giờ được mã hóa thành token đặc biệt. Trước khi có BPE, nhóm phát hành bản dữ liệu mức byte \texttt{v0\_byte} chỉ để phát triển song song; mọi số đo trên bản này bị loại khỏi báo cáo.
 
 \paragraph{Baselines.}
-$n$-gram đếm trực tiếp từ \texttt{train.bin}, đóng gói $n$-gram vào số \texttt{uint64} để đếm bằng NumPy; trọng số nội suy $\lambda(\text{prefix}) = d \cdot N_{1+}(\text{prefix}, \bullet) / c(\text{prefix})$, bậc unigram dùng xác suất tiếp nối $P_{\text{cont}}(w)$; unit test kiểm tra tổng xác suất trên toàn từ vựng $\approx 1$. Cell LSTM tính tường minh bốn cổng $i_t, f_t, g_t, o_t$ với bias cổng quên khởi tạo $1{,}0$, và được kiểm khớp với \texttt{torch.nn.LSTMCell} sai số $< 10^{-5}$.
+$n$-gram đếm trực tiếp từ \texttt{train.bin}, đóng gói $n$-gram vào số \texttt{uint64} để đếm bằng NumPy; trọng số nội suy $\lambda(\text{prefix}) = d \cdot N_{1+}(\text{prefix}, \bullet) / c(\text{prefix})$, bậc unigram dùng xác suất tiếp nối trộn phân phối đều $P_1(w) = (1 - \epsilon) P_{\text{cont}}(w) + \epsilon / V$ ($\epsilon = 10^{-4}$) để xử lý token chưa thấy và tránh $\log 0$; unit test kiểm tra tổng xác suất trên toàn từ vựng $\approx 1$. Cell LSTM tính tường minh bốn cổng $i_t, f_t, g_t, o_t$ với bias cổng quên khởi tạo $1{,}0$, và được kiểm khớp với \texttt{torch.nn.LSTMCell} sai số $< 10^{-5}$.
 
 \paragraph{Phân định tự cài đặt và thư viện.}
 Bảng~\ref{tab:self-vs-lib} phân định các thành phần nhóm tự cài đặt, thư viện được dùng và cài đặt chỉ dùng để đối chiếu. Nhóm sử dụng công cụ AI gồm Claude (Anthropic) và Antigravity cho các việc: lập kế hoạch và tra cứu tài liệu; sinh khung mã hạ tầng (nạp dữ liệu, vòng huấn luyện, đánh giá, script chạy thí nghiệm) và unit test; hỗ trợ gộp xung đột Git; soạn khung LaTeX và biên tập văn bản. Các thành phần cốt lõi của đề (attention nhân quả, khối Transformer, BPE, Kneser-Ney, ô LSTM) do thành viên tự cài hoặc đọc lại từng dòng và kiểm chứng bằng test đối chiếu (Bảng~\ref{tab:self-vs-lib}). Chi tiết theo từng thành viên nằm trong \texttt{docs/ai\_usage/}.
@@ -87,7 +87,7 @@ Bảng~\ref{tab:self-vs-lib} phân định các thành phần nhóm tự cài đ
 Dữ liệu & Làm sạch NFC, lọc, dedup SHA-256, chia tập, \texttt{.bin}, leakage & \texttt{datasets}, \texttt{zstandard}, \texttt{numpy} \\
 Tokenizer & \texttt{CustomBPE} (heap + cache) & \texttt{regex}; đối chiếu HF \texttt{tokenizers} \\
 Mini-GPT & \texttt{CausalSelfAttention}, \texttt{MLP}, \texttt{Block}, train, \texttt{generate} & PyTorch autograd; đối chiếu SDPA \\
-Baselines & Đếm \texttt{NGramLM}, cell \texttt{LSTMLM}, hàm \texttt{nll} chung & Đối chiếu khớp với \texttt{nn.LSTM} \\
+Baselines & Đếm \texttt{NGramLM}, cell \texttt{LSTMLM}, hàm \texttt{nll} chung & Đối chiếu khớp với \texttt{nn.LSTMCell} \\
 Đánh giá & \texttt{distinct-$n$}, tỷ lệ lặp $n$-gram, hàm \texttt{score\_generation} & Python stdlib \\
 \bottomrule
 \end{tabular}
@@ -97,7 +97,7 @@ Baselines & Đếm \texttt{NGramLM}, cell \texttt{LSTMLM}, hàm \texttt{nll} chu
 
 \section{Số liệu bổ sung}
 \label{app:extra-results}
-Bảng~\ref{tab:model-scaling} và Hình~\ref{fig:data-scaling} bổ sung số liệu cho Mục~\ref{sec:analysis-model-scaling} và~\ref{sec:analysis-data-scaling}; Bảng~\ref{tab:pos-loss} là số liệu của Hình~\ref{fig:pos-loss}.
+Bảng~\ref{tab:model-scaling} và Hình~\ref{fig:data-scaling} bổ sung số liệu cho Mục~\ref{sec:analysis-model-scaling} và~\ref{sec:analysis-data-scaling}; Bảng~\ref{tab:pos-loss} và Bảng~\ref{tab:token-cat-3models} bổ sung số liệu cho Hình~\ref{fig:pos-loss} và Mục~\ref{sec:analysis-errors}.
 
 \begin{table}[!htb]
 \centering
@@ -140,6 +140,24 @@ LSTM (3L$\times$1024) & 4{,}8110 & 4{,}1389 & 3{,}9126 & 3{,}8841 & 3{,}8464 & 3
 \end{tabular}
 \caption{Loss trung bình (nats) theo vị trí token trong cửa sổ \texttt{ctx = 512} trên $200$ đoạn \texttt{val} ($102{,}400$ token).}
 \label{tab:pos-loss}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Nhóm token} & \textbf{Số token} & \textbf{4-gram} & \textbf{LSTM} & \textbf{GPT 30M} \\
+\midrule
+Tiếng Việt có dấu (\texttt{non-ascii}) & 57{,}555 & 4{,}680 & 3{,}791 & \textbf{2{,}899} \\
+Từ ASCII / tên ngoại lai               & 30{,}925 & 5{,}626 & 4{,}540 & \textbf{3{,}028} \\
+Chữ số / dấu câu                       & 13{,}805 & 3{,}917 & 2{,}780 & \textbf{2{,}139} \\
+Kết thúc bài (\texttt{eos})            &    115   & 6{,}400 & 3{,}280 & \textbf{2{,}801} \\
+\bottomrule
+\end{tabular}
+\caption{Loss trung bình (nats) theo nhóm token của $3$ họ mô hình trên $200$ đoạn \texttt{val} ($102{,}400$ token).}
+\label{tab:token-cat-3models}
 \end{table}
 
 \section{Ví dụ mẫu sinh}
