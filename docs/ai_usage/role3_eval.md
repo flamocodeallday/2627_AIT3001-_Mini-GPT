@@ -1,7 +1,7 @@
 # AI usage — Thành viên 3 : Baseline, đánh giá & scaling (`src/eval/`, `scripts/`)
 
 > Mục lục và quy ước chung: [`README.md`](README.md).
-> Công cụ: Antigravity / Coding Agent. Thời gian: 25/11–06/12/2026 (tuần 3–5).
+> Công cụ sử dụng: **Google Antigravity** (trợ lý AI lập trình trong IDE). Thời gian: 25/11–19/12/2026 (tuần 3–7).
 
 ## 1. AI dựng gì (phần hạ tầng)
 
@@ -67,11 +67,34 @@ Mức độ AI hỗ trợ, ghi trung thực:
 - **Kiểm chứng toán học `UniformLM`:** trên `val` đạt PPL `8192.00`, Avg NLL `9.0109 = ln(8192)`, BPC `3.7790`; trên `test` đạt PPL `8192.00`, BPC `3.7619` khớp chính xác `n_chars = 9,599,416`.
 - **Kiểm định toàn vẹn metadata:** toàn bộ 7 file `*_v1_bpe8192_val.json`, 7 file `*_v1_bpe8192_test.json`, `scaling_gpt_v1_bpe8192.json` và `error_analysis_v1_bpe8192_val.json` đều có `tag: "official"`, `is_full_split: true` (hoặc 200 đoạn rải đều `val` cho phân tích lỗi) và `git_dirty: false`.
 
-## 6. Nhật ký các đợt thực hiện (N1–N5, 25/11–06/12/2026)
+## 6. Nhật ký các đợt thực hiện (25/11–19/12/2026)
 
-| Đợt | Nội dung chính | Kết quả kiểm chứng |
-|---|---|---|
-| **Gói 1** (25–26/11) | Chuẩn hóa `src/eval/base.py`, tối ưu `NGramLM`, thêm `lstm_l3_h1024`, nâng cấp CLI & unit test; train 2 LSTM và chấm official `val` (`ctx = 512`) | `10 passed`; Val PPL: 3-gram `132.49`, 4-gram `129.06`, LSTM nhỏ `73.25`, LSTM lớn `47.91` |
-| **Gói 2** (29/11) | Nối `MemmapDataset` (TV1) và `gpt_model_builder` (TV2); chuyển `run_scaling.py` sang điều phối `src.train.train`; chạy 3 điểm scaling đầu trên T4 (`bf16`) | `57 passed` (TV2+TV3); Val PPL: `scale_1m` `219.89` → `scale_3m` `84.44` → `scale_7m` `33.18` |
-| **Gói 3** (01–02/12) | Thêm `UniformLM`, train bổ sung `scale_15m` (T4 → L4 `--resume`), chấm `ckpt_tok49M.pt` và `last.pt` của `main_30m`, fit Power-law 5 điểm và chạy `analyze_errors.py` trên `val` | `13 passed` (TV3); đủ 7 dòng `val` (`8192.00 → 16.95`, mốc 49M: `46.50` vs `47.91`); 5 điểm scaling $\alpha_N = 0.2255$; biểu đồ loss theo vị trí `1–512` |
-| **Gói 4** (06/12) | Merge `main` (ablation + khung báo cáo), chạy đánh giá **1 lần duy nhất** toàn bộ 7 cấu hình trên `test.bin` đóng băng (NVIDIA L4, commit `de91e9a`, ~2.8 phút); điền số liệu vào `report/final/` và `README.md` | `96 passed` (TV2+TV3); 7/7 file `*_test.json` đều `git_dirty: false`; Test PPL: 4-gram `129.00`, LSTM lớn `47.16`, GPT 49M `45.79`, **GPT 30M `16.63`** (**BPC `1.1738`**) |
+### Gói 1: Chuẩn hóa đánh giá, tối ưu N-gram & huấn luyện Baseline LSTM (25–26/11/2026)
+- **Công cụ:** Google Antigravity (trợ lý AI lập trình trong IDE).
+- **AI viết / AI hỗ trợ:** Chuẩn hóa `src/eval/base.py` (kiểm tra `tokenizer_hash`, metadata tái lập, xuất `.md`/`.csv`), tối ưu `NGramLM.fit()` bằng `uint64` bit-packing trong `src/eval/ngram.py`, bổ sung `lstm_l3_h1024` + `--grad_accum` / `--resume` trong `scripts/train_lstm.py`, nâng cấp `scripts/run_eval_all.py` và bộ test trong `tests/test_eval_and_ngram.py`, `tests/test_lstm.py`.
+- **Sinh viên tự làm:** Tự cài đặt và nắm vững logic lõi `NGramLM` (Interpolated Kneser-Ney $d=0.75$, $P_{\text{cont}}$) và `CustomLSTMCell` (4 cổng $i, f, g, o$, forget bias $=1.0$, weight tying); chốt cấu hình đối xứng `lstm_l3_h1024` (~25.18M non-emb) ở `ctx = 512`; trực tiếp chạy huấn luyện 2 mô hình LSTM và chấm official `val` trên Google Colab Pro.
+- **Kiểm chứng:** `pytest -q` phần TV3 đạt **10 passed**; khớp `CustomLSTMCell` với `torch.nn.LSTMCell` sai số $< 10^{-5}$; xác nhận Val PPL trên toàn bộ `val.bin`: 3-gram `132.49`, 4-gram `129.06`, LSTM nhỏ `73.25`, LSTM lớn `47.91`.
+
+### Gói 2: Tích hợp `MemmapDataset` + `GPTAdapter` & 3 điểm Scaling đầu (29/11/2026)
+- **Công cụ:** Google Antigravity (trợ lý AI lập trình trong IDE).
+- **AI viết / AI hỗ trợ:** Kết nối `DatasetBundle` với `MemmapDataset` (TV1) và `GPTAdapter` với `gpt_model_builder` (TV2); chuyển `scripts/run_scaling.py` sang điều phối `src.train.train` + `configs/gpt/scaling.yaml`; bổ sung `tests/test_gpt_adapter.py` (gồm `DummyGPT` và `GPT("tiny_debug")`).
+- **Sinh viên tự làm:** Rà soát hợp đồng checkpoint của TV2; trực tiếp chạy 3 cấu hình scaling đầu (`scale_1m`, `scale_3m`, `scale_7m`) trên GPU Tesla T4 (`bf16`) ở `ctx = 512`, $D = 20 \times N_{\text{non-emb}}$.
+- **Kiểm chứng:** Toàn bộ test TV2 + TV3 đạt **57 passed**; Val PPL official giảm đơn điệu: `scale_1m` `219.89` → `scale_3m` `84.44` → `scale_7m` `33.18`.
+
+### Gói 3: `UniformLM`, hoàn thiện Model Scaling 5 điểm & Phân tích lỗi 3 mô hình (01–02/12/2026)
+- **Công cụ:** Google Antigravity (trợ lý AI lập trình trong IDE).
+- **AI viết / AI hỗ trợ:** Bổ sung `UniformLM` vào `src/eval/base.py`, sửa đọc `train_tokens` từ `tokens_seen` / `budget` trong `GPTAdapter.from_checkpoint()`, viết khung phân tích lỗi `scripts/analyze_errors.py` (loss theo vị trí `1–512`, 4 nhóm token, trích đoạn chênh lệch & sinh đối chiếu) và `tests/test_error_analysis.py`.
+- **Sinh viên tự làm:** Chạy `scale_15m` (T4 rồi `--resume` trên L4); chấm `ckpt_tok49M.pt` và `last.pt` của `main_30m` trên toàn bộ `val.bin` để đối chiếu công bằng cùng mốc `49.15M` token; fit Power-law đủ 5 điểm scaling và chạy `analyze_errors.py` trên 200 đoạn `val`.
+- **Kiểm chứng:** `pytest -q` TV3 đạt **13 passed**; `UniformLM` đạt đúng PPL `8192.00` (NLL `9.0109 = ln(8192)`); 5 điểm scaling cho $\alpha_N = 0.2255$; mốc `49.15M` token xác nhận GPT vượt LSTM (`46.50` vs `47.91`).
+
+### Gói 4: Chạy đánh giá `test.bin` đóng băng & điền báo cáo cuối kỳ (06/12/2026)
+- **Công cụ:** Google Antigravity (trợ lý AI lập trình trong IDE).
+- **AI viết / AI hỗ trợ:** Hỗ trợ merge nhánh `main` (ablation + khung báo cáo) và trình bày bảng/biểu đồ kết quả thực nghiệm sang LaTeX trong `report/final/sections/` (`03_method.tex`, `04_experiments.tex`, `05_analysis.tex`).
+- **Sinh viên tự làm:** Trực tiếp chạy đánh giá **1 lần duy nhất** toàn bộ 7 cấu hình trên tập `test.bin` đóng băng (NVIDIA L4, commit `de91e9a`, ~2.8 phút) sau khi TV2 xác nhận freeze; kiểm tra chéo từng JSON (`tag: "official"`, `is_full_split: true`, `git_dirty: false`) và số liệu báo cáo.
+- **Kiểm chứng:** Toàn bộ suite TV2 + TV3 đạt **96 passed**; 7/7 file `*_test.json` đều `git_dirty: false`; Test PPL: 4-gram `129.00`, LSTM lớn `47.16`, GPT 49M `45.79`, **GPT 30M `16.63`** (**BPC `1.1738`**).
+
+### Gói 5: Dọn sạch mã nguồn, chuẩn hóa README & rà soát tái lập (18–19/12/2026)
+- **Công cụ:** Google Antigravity (trợ lý AI lập trình trong IDE).
+- **AI viết / AI hỗ trợ:** Rà soát và tái cấu trúc code TV3 (`src/eval/{base,ngram,lstm,gpt_adapter}.py`, `scripts/{run_eval_all,run_scaling,analyze_errors,train_lstm,run_pipeline}.py`, `tests/test_gpt_adapter.py`) để bỏ logic trùng lặp và bình luận thừa; gỡ `import struct` dư trong `tests/test_quality.py`; bổ sung bảng truy vết `bảng/hình → script/notebook → file kết quả` vào `README.md`; hoàn thiện nhật ký `docs/ai_usage/role3_eval.md`.
+- **Sinh viên tự làm:** Rà soát lại toàn bộ phần code tự viết (`NGramLM`, `CustomLSTMCell`) để giải trình rõ thuật toán khi vấn đáp; xóa `scripts/run_v1_pipeline.ps1` thừa và chạy kiểm tra lại toàn bộ quy trình trên clone sạch (`pytest -q`, tải `v1_bpe8192` + checkpoint, chạy 1 lệnh `run_eval_all` ra lại bảng `val`/`test`).
+- **Kiểm chứng:** Đối chiếu trực tiếp từng mục bảng/hình trong `README.md` khớp với tên file trong `report/final/` và `results/`; hoàn tất xác minh tái lập trên clone sạch ở máy local / Colab.
