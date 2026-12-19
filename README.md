@@ -228,10 +228,10 @@ Phân công (phần AI dựng, phần tự làm) và những gì rút ra khi là
 
 | Mô hình | File checkpoint | Non-Emb Params | Train Tokens | Link tải (Google Drive) |
 |---|---|---:|---:|---|
-| **Mini-GPT 30M (chính)** | `checkpoints/gpt_main_30m_v1/last.pt` | 25,174,528 | 503,513,088 | `[TODO: Dán link Drive gpt_main_30m_v1/last.pt]` |
-| Mini-GPT 30M (mốc 49M) | `checkpoints/gpt_main_30m_v1/ckpt_tok49M.pt` | 25,174,528 | 49,152,000 | `[TODO: Dán link Drive gpt_main_30m_v1/ckpt_tok49M.pt]` |
-| LSTM lớn (`3L×1024`) | `results/checkpoints/lstm_l3_h1024_v1_bpe8192_best.pt` | 25,180,160 | 49,152,000 | `[TODO: Dán link Drive lstm_l3_h1024_v1_bpe8192_best.pt]` |
-| LSTM nhỏ (`2L×256`) | `results/checkpoints/lstm_l2_h256_v1_bpe8192_best.pt` | 1,051,136 | 24,576,000 | `[TODO: Dán link Drive lstm_l2_h256_v1_bpe8192_best.pt]` |
+| **Mini-GPT 30M (chính)** | `checkpoints/gpt_main_30m_v1/last.pt` | 25,174,528 | 503,513,088 | [Google Drive `last.pt`](https://drive.google.com/file/d/1Er15vxab1SL6nzt1815CkDL5dKFDdvNM/view?usp=drive_link) |
+| Mini-GPT 30M (mốc 49M) | `checkpoints/gpt_main_30m_v1/ckpt_tok49M.pt` | 25,174,528 | 49,152,000 | [Google Drive `ckpt_tok49M.pt`](https://drive.google.com/file/d/1GanuslwhknKS6QuzL64jnKq6LjHcxwIX/view?usp=sharing) |
+| LSTM lớn (`3L×1024`) | `results/checkpoints/lstm_l3_h1024_v1_bpe8192_best.pt` | 25,180,160 | 49,152,000 | [Google Drive `lstm_l3_h1024`](https://drive.google.com/file/d/1wkCI4PzMIittrs9XOywfIbegT4Y88z-e/view?usp=drive_link) |
+| LSTM nhỏ (`2L×256`) | `results/checkpoints/lstm_l2_h256_v1_bpe8192_best.pt` | 1,051,136 | 24,576,000 | [Google Drive `lstm_l2_h256`](https://drive.google.com/file/d/1t5XBX5Xy0o77ehKVsXiLeSPHymWLfZg3/view?usp=drive_link) |
 
 ### Tái lập nhanh từ clone sạch (1 lệnh ra bảng kết quả)
 
